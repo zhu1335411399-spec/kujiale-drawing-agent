@@ -18,10 +18,10 @@ description: 后台保存后在客户设计端核对账号企业模板、更新�
 
 ## 按需读取
 
-- [frontend-identity.md](../kujiale-drawing-bridge/references/frontend-identity.md)
-- [frontend-sync.md](../kujiale-drawing-bridge/references/frontend-sync.md)
-- 尺寸样式／视图引用覆盖及正式入口差异：[dimension-reference-workflow.md](../kujiale-drawing-bridge/references/dimension-reference-workflow.md)。
-- [frontend-capture.md](../kujiale-drawing-bridge/references/frontend-capture.md)
+- [frontend-identity.md](references/frontend-identity.md)
+- [frontend-sync.md](references/frontend-sync.md)
+- 尺寸样式／视图引用覆盖及正式入口差异：[dimension-reference-workflow.md](../drawing-annotation-workflow/references/dimension-reference-workflow.md)。
+- [frontend-capture.md](references/frontend-capture.md)
 - [workflow.md](../kujiale-drawing-bridge/references/workflow.md)
 
 ## 后续封装提醒

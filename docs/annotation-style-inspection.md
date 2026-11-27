@@ -34,9 +34,9 @@ drawing_inspect_style_settings 只负责绑定页面、切换已观察的分类�
 
 面板按实际标题返回 editorType，区分 text、leader、dimension、elevation。字段同时保留 section（实际可见分组标题）、context 与 contextPath，避免尺寸线和尺寸界线的重复颜色标签相互混淆。无法定位的分组返回 null，不猜测。
 
-操作规则已集中在 [注释样式参考](../skills/kujiale-drawing-bridge/references/annotation-styles.md)，由三个项目入口共同使用。用户指定“深浅分别配置”为工作流默认，处理现有配置时仍先读取，不静默切换；这不等于断言平台全体账号的系统默认。
+操作规则已集中在 [注释样式参考](../skills/drawing-annotation-workflow/references/annotation-styles.md)，由三个项目入口共同使用。用户指定“深浅分别配置”为工作流默认，处理现有配置时仍先读取，不静默切换；这不等于断言平台全体账号的系统默认。
 
-编辑面板现返回 editorType，从实际“编辑文本/引线/尺寸/标高样式”标题识别；字段增加 contextPath，保留所属祖先分组，以区分尺寸线/尺寸界线两组同名颜色。没有可读单位、图标语义或使用关系时继续保留未知。完整操作规则见 [分类规则](../skills/kujiale-drawing-bridge/references/annotation-styles.md)。
+编辑面板现返回 editorType，从实际“编辑文本/引线/尺寸/标高样式”标题识别；字段增加 contextPath，保留所属祖先分组，以区分尺寸线/尺寸界线两组同名颜色。没有可读单位、图标语义或使用关系时继续保留未知。完整操作规则见 [分类规则](../skills/drawing-annotation-workflow/references/annotation-styles.md)。
 
 按用户补充，将“深浅分别配置”作为后续工作流默认；现有配置不同先报告，不因默认规则静默重置。四类规范分别维护，不能共用文本样式字段合同。
 
@@ -48,4 +48,4 @@ drawing_inspect_style_settings 只负责绑定页面、切换已观察的分类�
 
 四类新建与连续文本修改回执合并保存一次；核对客户保存确认和更新后的保存时间，刷新后重新载入原客户及其默认选中模板，再读取四条相同 ID 的记录和文本字号 4。返回 saved=true、persistedReadback=true、customerReattached=true；serverApiVerified=false。未发布，未执行前端更新或图纸验收。本文不保存客户标识和真实记录 ID。
 
-完整跨页搜索、独立重命名、其他三类规范字段修改及引用位置效果仍待验证。操作合同见 [注释写入流程](../skills/kujiale-drawing-bridge/references/annotation-write.md)。
+完整跨页搜索、独立重命名、其他三类规范字段修改及引用位置效果仍待验证。操作合同见 [注释写入流程](../skills/drawing-annotation-workflow/references/annotation-write.md)。

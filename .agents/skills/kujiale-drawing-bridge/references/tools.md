@@ -1,30 +1,18 @@
-# 工具入口
+# 工具入口与能力边界
 
-同一施工图 MCP 服务注册多个工具。实际 tools/list 和 [能力分组](capabilities.md) 共同用于确认当前部署，不以文件存在推断已连接。
+当前源码注册 34 个工具，共用一个施工图 MCP 服务。6 个操作入口是业务流程说明，不与工具一一对应。注册、Host 发现、真实执行和最终效果是不同证据。
 
-| 任务 | 工具 | 参考 |
+| 分组 | 注册工具 | 入口与边界 |
 |---|---|---|
-| 页面与配置定位 | drawing_get_context、drawing_read_config | [账号及配置流程](workflow.md) |
-| 对象大类/真分类/属性和显示样式读取 | drawing_inspect_object_config | [对象配置合同](object-config.md) |
-| 指定对象属性编辑 | drawing_update_object_properties | 三属性原值、继承模式、真分类 ID 绑定 |
-| 对象线样式引用替换 | drawing_replace_object_line_style | 浅深主题、原单元格、完整候选分页与唯一名称 |
-| 对象回执保存 | drawing_save_object_config | 客户确认、保存时间更新、刷新并重载原客户回读 |
-| 前端配置更新 | drawing_sync_frontend_configuration | [受限更新流程](frontend-sync.md)，不把提交当作效果验证 |
-| 前端图纸画面读取（后台模块待加载） | drawing_capture_frontend_view | [受限截图](frontend-capture.md)，MCP 图像输出，不能单凭像素判定效果 |
-| 前端固定入口导航 | drawing_frontend_navigation | 仅打开图纸菜单、施工图工作区和设置；不切换模板或更新配置 |
-| 前端图纸结构只读识别 | drawing_inspect_frontend_drawing | 不能代替账号、模板或生效验收 |
-| 当前页线样式读取 | drawing_list_line_styles | [线样式合同](line-styles.md) |
-| 四类注释与配色只读识别 | drawing_inspect_style_settings | [分类字段与规则](annotation-styles.md) |
-| 注释样式搜索与新建 | drawing_search_annotation_styles、drawing_create_annotation_style | [业务流程与实测边界](annotation-write.md) |
-| 注释改名/文本字号与保存 | drawing_update_annotation_style、drawing_save_annotation_styles | 分类、原值和回执绑定，实际结果逐项验收 |
-| 网页名称搜索 | drawing_search_line_styles | [搜索编辑流程](line-style-edit.md) |
-| 指定线样式编辑 | drawing_update_line_style | 原值快照与 ID 绑定，未保存 |
-| 保存编辑回执 | drawing_save_line_style | 客户确认、保存反馈及刷新回读 |
-| 新建线样式草稿 | drawing_create_line_draft | [新建流程](line-style-create.md) |
-| 载入客户 | drawing_load_customer_config | [载入流程](customer-load.md) |
-| 前端头像账号核对 | drawing_read_frontend_identity | [显示身份](frontend-identity.md) |
-| 前端账号及工作区状态 | drawing_read_frontend_account | 普通设计端可读账号；共享缓存，明确 refresh 才重测 |
-| 通用保存、发布 | drawing_save_config、drawing_publish_config | 仅目标核对，返回未执行 |
+| 客户与配置定位（3） | `drawing_get_context`、`drawing_read_config`、`drawing_load_customer_config` | [drawing-config-target](../../drawing-config-target/SKILL.md)。显示标签和账号归属分开核对。 |
+| 线样式（8） | `drawing_list_line_styles`、`drawing_search_line_styles`、`drawing_update_line_style`、`drawing_save_line_style`、`drawing_create_line_draft`、`drawing_new_line_style`、`drawing_create_line_style_and_save`、`drawing_create_line_style` | [drawing-line-style-workflow](../../drawing-line-style-workflow/SKILL.md)。草稿、编辑保存、旧实验入口分开；复制、删除、导入未形成通用已验收工具。 |
+| 注释样式（5） | `drawing_inspect_style_settings`、`drawing_search_annotation_styles`、`drawing_create_annotation_style`、`drawing_update_annotation_style`、`drawing_save_annotation_styles` | [drawing-annotation-workflow](../../drawing-annotation-workflow/SKILL.md)。文本受支持字段和尺寸新建配色不代表所有规范字段可写。 |
+| 尺寸引用与视图标注（4） | `drawing_dimension_reference`、`drawing_inspect_view_config`、`drawing_dimension_test_workflow`、`drawing_inspect_annotation_config` | [drawing-annotation-workflow](../../drawing-annotation-workflow/SKILL.md)。兼容诊断不等于完整写入；自定义关闭继承和标注对象编辑仍待验证。 |
+| 对象配置（4） | `drawing_inspect_object_config`、`drawing_update_object_properties`、`drawing_replace_object_line_style`、`drawing_save_object_config` | [drawing-object-workflow](../../drawing-object-workflow/SKILL.md)。对象配置与标注对象不同；按真分类、主题和字段验收。 |
+| 前端同步与验收（6） | `drawing_read_frontend_account`、`drawing_read_frontend_identity`、`drawing_frontend_navigation`、`drawing_inspect_frontend_drawing`、`drawing_sync_frontend_configuration`、`drawing_capture_frontend_view` | [drawing-frontend-validation](../../drawing-frontend-validation/SKILL.md)。账号、企业模板、配置更新与实际图面各自核验；自动标注仍通过页面操作。 |
+| 诊断与接口研究（2） | `drawing_capture_api`、`drawing_read_api` | [kujiale-drawing-bridge](../../kujiale-drawing-bridge/SKILL.md)。诊断返回与网页接口合同未全部验收，不以 HTTP 成功代替业务成功。 |
+| 通用保存与发布占位（2） | `drawing_save_config`、`drawing_publish_config` | [kujiale-drawing-bridge](../../kujiale-drawing-bridge/SKILL.md)。当前仅目标核对，不能执行通用保存或发布；不是可用写入能力。 |
 
-前端配置更新已真实取得成功提示，画面读取新模块仍待扩展重载后实测；自动标注、另存为、出图和恢复尚无已验证的自动执行工具。线样式复制、删除和批量导入仍待适配；对象引用的局部验证不代表其他分类的引用已支持。接口研究及实验工具不作为日常工作流入口。
+日常入口优先使用已支持的业务工具，旧实验和兼容诊断保留但不作为默认路径。通用保存与发布两个占位工具不能计入已完成写入功能。各字段与历史页面证据见 [能力分组](capabilities.md)。
 
+新增工具后运行 `node scripts/check-skill-layout.mjs` 核对本索引覆盖；此命令从仓库根目录执行。表格配置、图纸绑定等未实现的专用动作不能因导航可见就列为已支持。

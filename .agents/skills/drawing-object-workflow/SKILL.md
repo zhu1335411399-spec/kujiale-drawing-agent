@@ -17,7 +17,7 @@ description: 按大类和真分类修改可选择性、剖切模式、侧面显�
 
 ## 按需读取
 
-- [object-config.md](../kujiale-drawing-bridge/references/object-config.md)
+- [object-config.md](references/object-config.md)
 - [workflow.md](../kujiale-drawing-bridge/references/workflow.md)
 
 ## 后续封装提醒

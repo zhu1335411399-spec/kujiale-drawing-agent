@@ -16,9 +16,9 @@ description: 新建、按名称搜索、编辑线型比例颜色线宽、保存�
 
 ## 按需读取
 
-- [line-style-create.md](../kujiale-drawing-bridge/references/line-style-create.md)
-- [line-style-edit.md](../kujiale-drawing-bridge/references/line-style-edit.md)
-- [line-styles.md](../kujiale-drawing-bridge/references/line-styles.md)
+- [line-style-create.md](references/line-style-create.md)
+- [line-style-edit.md](references/line-style-edit.md)
+- [line-styles.md](references/line-styles.md)
 
 ## 后续封装提醒
 

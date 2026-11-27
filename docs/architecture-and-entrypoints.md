@@ -34,7 +34,7 @@
 
 项目最初只有一个主 Skill。现已补充五个独立业务 Skill，见 [业务入口与 Host 接入](business-skills-and-host.md)。三个目录仍是同一组内容的安装/客户端镜像，不是三套业务。references 是专题资料，不单独算作 Skill。
 
-当前采用“主入口 + 五个业务入口 + 共用专题 reference”，共享账号、模板、保存和发布规则；不为每个工具复制一份 Skill。新增 Skill 不会自动新增 MCP 服务，也不会自动让 Host 发现工具。
+当前采用“主入口 + 五个业务入口 + 各业务专用 references + 通用共享 references”，共享账号、模板、保存和发布规则；不为每个工具复制一份 Skill。新增 Skill 不会自动新增 MCP 服务，也不会自动让 Host 发现工具。各目录与工具分组见 [目录与工具说明](skill-and-tool-map.md)。
 
 ## 为什么聊天里显示运行命令
 

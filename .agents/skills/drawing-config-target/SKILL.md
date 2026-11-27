@@ -15,8 +15,8 @@ description: 处理企业自配置、操作员代配、载入客户、确认基�
 
 ## 按需读取
 
-- [customer-load.md](../kujiale-drawing-bridge/references/customer-load.md)
-- [frontend-identity.md](../kujiale-drawing-bridge/references/frontend-identity.md)
+- [customer-load.md](references/customer-load.md)
+- [frontend-identity.md](../drawing-frontend-validation/references/frontend-identity.md)
 - [workflow.md](../kujiale-drawing-bridge/references/workflow.md)
 
 ## 后续封装提醒

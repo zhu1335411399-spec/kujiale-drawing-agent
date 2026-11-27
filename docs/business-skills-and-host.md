@@ -2,7 +2,7 @@
 
 ## 五个独立业务入口
 
-主 Skill 保留目标判断、任务分流和共同规则；子 Skill 分别拥有 name、description、执行步骤、失败分支和完成条件，共用主 Skill 的 references。它们是同一插件的独立 Skill 入口，不是五个新服务，也不要求并行启动五个 Agent。
+主 Skill 保留目标判断、任务分流和共同规则；子 Skill 分别拥有 name、description、执行步骤、失败分支和完成条件，并各自维护业务专用 references。连接、账号、保存发布及工具总索引等通用资料仍共用主入口的 references。它们是同一插件的独立 Skill 入口，不是五个新服务，也不要求并行启动五个 Agent。目录职责和完整对应关系见 [目录与工具说明](skill-and-tool-map.md)。
 
 | 入口 | 业务范围 | 完成条件 |
 |---|---|---|

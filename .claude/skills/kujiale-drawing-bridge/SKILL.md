@@ -45,36 +45,36 @@ description: 酷家乐施工图配置 Agent。用于区分企业账号自配置�
 
 ## 搜索与修改已有线样式
 
-用 drawing_search_line_styles 执行真实网页名称搜索并检查分页完整性；用返回的完整原值快照及行 ID 调用 drawing_update_line_style，只传需要修改的字段。编辑成功取得 receiptId 后独立调用 drawing_save_line_style，确认保存提示和刷新回读；结果不确定时先读实际状态，不重放写入。CONTINUOUS 不设置比例，引用范围未知时如实报告。详细合同见 [搜索编辑流程](references/line-style-edit.md)。
+用 drawing_search_line_styles 执行真实网页名称搜索并检查分页完整性；用返回的完整原值快照及行 ID 调用 drawing_update_line_style，只传需要修改的字段。编辑成功取得 receiptId 后独立调用 drawing_save_line_style，确认保存提示和刷新回读；结果不确定时先读实际状态，不重放写入。CONTINUOUS 不设置比例，引用范围未知时如实报告。详细合同见 [搜索编辑流程](../drawing-line-style-workflow/references/line-style-edit.md)。
 
 ## 按需参考
 
-- 涉及尺寸新建配色、外墙标注、注释与视图两层引用时，读取 [尺寸引用与验收](references/dimension-reference-workflow.md)。先区分样式定义与视图覆盖，绑定前端 origin 和本轮后台版本；同名或已失效模板不能当作相同来源。
+- 涉及尺寸新建配色、外墙标注、注释与视图两层引用时，读取 [尺寸引用与验收](../drawing-annotation-workflow/references/dimension-reference-workflow.md)。先区分样式定义与视图覆盖，绑定前端 origin 和本轮后台版本；同名或已失效模板不能当作相同来源。
 
-- 处理对象配置时读取 [对象属性与显示样式](references/object-config.md)。先区分大类、真分类、继承模式与浅深主题；剖切方式不是勾选框。完整原值快照绑定属性编辑，线样式引用替换不等于编辑共享样式；保存后还需核对企业模板、前端更新及视图自定义覆盖。
-- 观察实际施工图时读取 [图纸画面读取](references/frontend-capture.md)，纯黑画布导出不能作为样式失效证据。新增截图后台模块需在设计浏览器扩展首次重载后实测，已完成的配置更新不重复提交。
-- 执行前端更新配置前读取 [受限同步与验收](references/frontend-sync.md)，先核对企业模板及近期账号证据；未取得新成功提示时保留未确认。
-- 核对前端账号显示时读取 [头像名称核对](references/frontend-identity.md)，记录实际浏览器、页面、头像证据与当前部署状态。
-- 载入客户配置时读取 [通用载入流程](references/customer-load.md)，区分候选查询、已载入核对、实际提交与结果不确定。
+- 处理对象配置时读取 [对象属性与显示样式](../drawing-object-workflow/references/object-config.md)。先区分大类、真分类、继承模式与浅深主题；剖切方式不是勾选框。完整原值快照绑定属性编辑，线样式引用替换不等于编辑共享样式；保存后还需核对企业模板、前端更新及视图自定义覆盖。
+- 观察实际施工图时读取 [图纸画面读取](../drawing-frontend-validation/references/frontend-capture.md)，纯黑画布导出不能作为样式失效证据。新增截图后台模块需在设计浏览器扩展首次重载后实测，已完成的配置更新不重复提交。
+- 执行前端更新配置前读取 [受限同步与验收](../drawing-frontend-validation/references/frontend-sync.md)，先核对企业模板及近期账号证据；未取得新成功提示时保留未确认。
+- 核对前端账号显示时读取 [头像名称核对](../drawing-frontend-validation/references/frontend-identity.md)，记录实际浏览器、页面、头像证据与当前部署状态。
+- 载入客户配置时读取 [通用载入流程](../drawing-config-target/references/customer-load.md)，区分候选查询、已载入核对、实际提交与结果不确定。
 - 执行配置任务时读取 [配置工作流](references/workflow.md)，覆盖目标绑定、并发变更、失败定位、发布和恢复。
-- 处理线样式时读取 [线样式合同](references/line-styles.md)，区分通用列、客户个性化数据、当前页过滤与网页搜索；先定位再操作，不硬编码客户样式或未验证的选项全集。
-- 处理注释样式或通用配色时读取 [四类注释样式](references/annotation-styles.md)。用 drawing_inspect_style_settings 分别核对面板、实际参数和引用，深浅配色与遮罩分别检查；涉及新建、搜索、修改或保存时再读取 [注释写入流程](references/annotation-write.md)，逐项核对部署与真实回执，不将某个字段成功推广为整类支持。
+- 处理线样式时读取 [线样式合同](../drawing-line-style-workflow/references/line-styles.md)，区分通用列、客户个性化数据、当前页过滤与网页搜索；先定位再操作，不硬编码客户样式或未验证的选项全集。
+- 处理注释样式或通用配色时读取 [四类注释样式](../drawing-annotation-workflow/references/annotation-styles.md)。用 drawing_inspect_style_settings 分别核对面板、实际参数和引用，深浅配色与遮罩分别检查；涉及新建、搜索、修改或保存时再读取 [注释写入流程](../drawing-annotation-workflow/references/annotation-write.md)，逐项核对部署与真实回执，不将某个字段成功推广为整类支持。
 - 查找页面或核对接口时读取 [页面与接口](references/routes.md)，只读命中的小节；观察到的请求不能当作已验证 API。
 
 - 核对工具可用性时读取 [能力分组](references/capabilities.md)，区分已实测、诊断、实验与占位工具。
-- 新建线样式时读取 [新建流程](references/line-style-create.md)，按参数和已记录行执行并处理部分失败。
-- 搜索、修改或保存已有线样式时读取 [搜索编辑流程](references/line-style-edit.md)，使用原值快照、独立保存回执和刷新回读。
+- 新建线样式时读取 [新建流程](../drawing-line-style-workflow/references/line-style-create.md)，按参数和已记录行执行并处理部分失败。
+- 搜索、修改或保存已有线样式时读取 [搜索编辑流程](../drawing-line-style-workflow/references/line-style-edit.md)，使用原值快照、独立保存回执和刷新回读。
 - 配置连接时读取 [HTTP 连接](references/connection-http.md)，不要将旧管理器状态作为当前网关验收。
 
 ## 工具能力边界
 
-对象配置的大类枚举、真分类定位、墙的三属性自定义、浅底造型线引用替换和 drawing_save_object_config 保存后刷新回读已在真实页面验证；其他真分类、显示列、主题及填充须分别验证。drawing_frontend_navigation 可打开图纸菜单、施工图工作区和设置菜单，已打开时不重复点击；drawing_inspect_frontend_drawing 只读结构，当前企业模板、更新配置及前端生效仍需独立确认。详见 [对象配置](references/object-config.md)。
+对象配置的大类枚举、真分类定位、墙的三属性自定义、浅底造型线引用替换和 drawing_save_object_config 保存后刷新回读已在真实页面验证；其他真分类、显示列、主题及填充须分别验证。drawing_frontend_navigation 可打开图纸菜单、施工图工作区和设置菜单，已打开时不重复点击；drawing_inspect_frontend_drawing 只读结构，当前企业模板、更新配置及前端生效仍需独立确认。详见 [对象配置](../drawing-object-workflow/references/object-config.md)。
 
-注释四类新建、名称搜索、文本字号修改及 drawing_save_annotation_styles 回执保存已在真实页面执行，并完成刷新、重载原客户、同 ID 和字号回读。其他三类规范字段修改、独立重命名、跨页搜索与前端应用仍未验证，不扩大该证据范围。保存只使用本轮连续回执；不发布。合同见 [注释写入流程](references/annotation-write.md)。
+注释四类新建、名称搜索、文本字号修改及 drawing_save_annotation_styles 回执保存已在真实页面执行，并完成刷新、重载原客户、同 ID 和字号回读。其他三类规范字段修改、独立重命名、跨页搜索与前端应用仍未验证，不扩大该证据范围。保存只使用本轮连续回执；不发布。合同见 [注释写入流程](../drawing-annotation-workflow/references/annotation-write.md)。
 
 读取工具已实现；drawing_create_line_draft 已在真实页面完成新建和字段回读，但不保存、发布或重载。已有线样式的搜索、指定字段编辑与 drawing_save_line_style 独立保存已在真实浏览器完成；保存反馈、刷新后原客户同 ID 字段回读共同构成证据。新建草稿回执不能直接作为编辑保存回执，交接缺口仍需按新建参考处理。drawing_save_config、drawing_publish_config 当前仅进行目标核对，返回 executed:false 时未执行，不能据线样式保存成功宣称通用保存或其他分类已支持。
 
-前端更新配置的 drawing_sync_frontend_configuration 已实际观察到“成功应用最新配置”，全部重新生成未勾选；按 references/frontend-sync.md 检查当前部署和目标，未知结果不重放。自动标注、另存为、生成图纸和恢复尚无已验证自动执行工具；不能声称已经自动执行。
+前端更新配置的 drawing_sync_frontend_configuration 已实际观察到“成功应用最新配置”，全部重新生成未勾选；按 ../drawing-frontend-validation/references/frontend-sync.md 检查当前部署和目标，未知结果不重放。自动标注、另存为、生成图纸和恢复尚无已验证自动执行工具；不能声称已经自动执行。
 
 当前 HTTP 源码入口见 references/connection-http.md；它与旧桌面管理器的原生消息链路不同。分别核验页面访问、本机桥接和 Agent 实际 MCP 调用；每个独立浏览器用户配置加载同一扩展，并分别核对账号。
 
