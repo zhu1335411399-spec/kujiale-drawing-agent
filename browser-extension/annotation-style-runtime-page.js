@@ -47,6 +47,18 @@ globalThis.__drawingAnnotationRuntime=async function(options){
   record.phase='create-name-input';put(options.requestId,record);await globalThis.__drawingTrustedFill(wizard.input,options.name,'annotationName',null);
   guard();record.phase='create-next-attempt-recorded';put(options.requestId,record);uniqueButton('下一步',wizard.root).click();await wait(400);
   const editor=await inspect({action:'inspect'});if(editor.status!=='editor-observed'||editor.dialogs.length!==1||editor.dialogs[0].editorType!==kind)throw Error('Annotation specification wizard did not match the requested category');
+  if(options.dimensionColors){
+   if(kind!=='dimension'||typeof globalThis.__drawingDimensionColorFields!=='function')throw Error('Dimension color adapter unavailable');
+   const colors=globalThis.__drawingDimensionColorFields(editor.dialogs[0]);
+   record.phase='create-dimension-colors';record.dimensionColors=options.dimensionColors;put(options.requestId,record);
+   for(const [field,value] of Object.entries(options.dimensionColors))await globalThis.__drawingTrustedFill(colors[field].input,value,field,null);
+   const check=await inspect({action:'inspect'});if(check.status!=='editor-observed'||check.dialogs[0]?.editorType!=='dimension')throw Error('New dimension wizard changed');
+   const actual=globalThis.__drawingDimensionColorFields(check.dialogs[0]);
+   for(const [field,before]of Object.entries(colors))if(actual[field].value!==(options.dimensionColors[field]??before.value))throw Error('Dimension color readback failed: '+field);
+   const unchanged=p=>p.fields.filter(f=>!(f.role==='spinbutton'&&['尺寸线','尺寸界线'].includes(f.section))).map(f=>[f.section,f.context,f.value,f.checked,f.displayValue]);
+   if(JSON.stringify(unchanged(editor.dialogs[0]))!==JSON.stringify(unchanged(check.dialogs[0])))throw Error('Other dimension fields changed');
+   record.expectedFields={dimensionColors:options.dimensionColors};
+  }
   record.phase='create-complete-attempt-recorded';record.defaultFields=editor.dialogs[0].fields;put(options.requestId,record);uniqueButton('完成').click();await wait(350);
  };
  const rowNode=id=>{const rows=nodes('tr[data-row-key]').filter(n=>n.getAttribute('data-row-key')===id);if(rows.length!==1)throw Error('Exact annotation row was not observed');return rows[0];};
@@ -90,7 +102,7 @@ globalThis.__drawingAnnotationRuntime=async function(options){
   if(['create','update'].includes(options.annotationTask)){
    if(globalThis.__drawingAnnotationInputVersion!==1)throw Error('Reload the Chrome extension once to enable the annotation input channel');
    guard();if(text(document.body).includes('自动进入只读模式'))throw Error('Configuration is locked in read-only mode');
-   const signature=JSON.stringify([target,kind,options.annotationTask,options.name||null,options.expectedStyle||null,options.changes||null]);
+   const signature=JSON.stringify([target,kind,options.annotationTask,options.name||null,options.expectedStyle||null,options.changes||null,options.dimensionColors||null]);
    const prior=get(options.requestId);if(prior?.signature&&prior.signature!==signature)throw Error('Annotation request ID belongs to different parameters');
    const resumeNameWizard=options.annotationTask==='create'&&prior&&['create-attempt-recorded','create-name-input'].includes(prior.phase)&&nameWizard()&&prior.kind===kind&&prior.target.expectedConfigName===target.expectedConfigName&&prior.target.expectedCustomerName===target.expectedCustomerName;
    if(prior&&!resumeNameWizard)return{...result,status:'request-already-used',receiptId:options.requestId,previousStatus:prior.phase,style:prior.style||null,error:'Read actual outcome before retrying; no repeated creation'};
@@ -146,6 +158,12 @@ globalThis.__drawingAnnotationRuntime=async function(options){
   guard();await verifyRows();
   for(const r of expectedStyles.filter(r=>r.expectedFields?.fontSize)){
    await search(r.style.name,r.kind);const p=await inspect({action:'open-editor',annotationKind:r.kind,styleId:r.style.id});if(p.status!=='editor-observed'||!p.openedByInspector)throw Error('Saved text style editor unavailable');const actual=p.dialogs[0].fields.find(f=>f.context==='字号')?.value;await inspect({action:'close-editor',styleId:r.style.id});if(actual!==r.expectedFields.fontSize)throw Error('Saved font size did not persist');
+  }
+  for(const r of expectedStyles.filter(r=>r.expectedFields?.dimensionColors)){
+   await search(r.style.name,'dimension');const p=await inspect({action:'open-editor',annotationKind:'dimension',styleId:r.style.id});
+   if(p.status!=='editor-observed'||!p.openedByInspector)throw Error('Saved dimension style unavailable');
+   try{const actual=globalThis.__drawingDimensionColorFields(p.dialogs[0]);for(const [field,value]of Object.entries(r.expectedFields.dimensionColors))if(actual[field].value!==value)throw Error('Saved dimension color mismatch: '+field);}
+   finally{await inspect({action:'close-editor',styleId:r.style.id});}
   }
   batch.phase='saved';sessionStorage.setItem(batchKey,JSON.stringify(batch));
   return{...result,status:'annotation-save-verified',saved:true,persistedReadback:true,serverApiVerified:false,receiptIds,styles:expectedStyles.map(r=>({annotationKind:r.kind,...r.style,...r.expectedFields})),saveStatus:batch.saveStatus};

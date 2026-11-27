@@ -147,6 +147,13 @@ export async function perform(task) {
     try { return await readFrontendIdentity({ chromeApi: chrome, tabId: task.args.tabId, args: task.args }); }
     finally { collectingOptions = false; }
   }
+  if (task.operation === 'dimension-reference') {
+    if (task.args.action === 'capabilities') return {dimensionColorsVersion:1,dimensionReferenceVersion:1};
+    if (collectingOptions) throw new Error('Another operation is running');
+    collectingOptions = true;
+    try { return await loadCustomerConfig({ chromeApi: chrome, tabId: task.args.tabId, args: {...task.args,styleDomain:'dimension-reference'} }); }
+    finally { collectingOptions = false; }
+  }
   if (task.operation === 'load-customer-config') {
     if (collectingOptions) throw new Error('Another operation is running');
     collectingOptions = true;

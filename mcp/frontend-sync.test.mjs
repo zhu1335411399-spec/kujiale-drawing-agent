@@ -8,7 +8,7 @@ function fixture(){
  const url='https://www.kujiale.com/tool/h5/bim',clicks=[];
  const dialog={innerText:'切换施工图模板 当前使用的是「Fixture template」 企业模板 Fixture template 当前 默认 更新于 2026-11-19 12:00:00 行业模板 System',getClientRects:()=>[{}],contains:n=>n===dialog,querySelectorAll:()=>[]};
  const body={};const document={body,documentElement:{},title:'Fixture design',querySelectorAll:s=>s.startsWith('[role="dialog"]')?[dialog]:[]};
- const box={document,window:{},MouseEvent:class{constructor(type){this.type=type;}},location:{href:url},performance:{timeOrigin:10},getComputedStyle:()=>({visibility:'visible'}),__drawingAccountDisplayProof:{url,documentEpoch:10,companyDisplayName:'Fixture company',checkedAt:Date.now()},setTimeout:f=>f()};
+ const box={URL,document,window:{},MouseEvent:class{constructor(type){this.type=type;}},location:{href:url,origin:'https://www.kujiale.com'},performance:{timeOrigin:10},getComputedStyle:()=>({visibility:'visible'}),__drawingAccountDisplayProof:{url,documentEpoch:10,companyDisplayName:'Fixture company',checkedAt:Date.now()},setTimeout:f=>f()};
  vm.runInNewContext(script,box);
  const args={expectedBrowser:'Edge',expectedCompanyName:'Fixture company',expectedTitle:'Fixture design',expectedTemplateName:'Fixture template',requestId:'fixture_sync_01'};
  return{box,args,dialog,clicks,run:action=>box.__drawingSyncFrontendConfig({...args,syncTask:action})};
@@ -17,6 +17,14 @@ test('template inspection requires the current enterprise template and matching 
  const f=fixture();const r=await f.run('inspect');assert.equal(r.status,'frontend-sync-inspected');assert.equal(r.template.type,'enterprise');assert.equal(r.configurationUpdated,false);
  f.box.performance.timeOrigin=11;assert.equal((await f.run('verify')).status,'frontend-sync-blocked');
  const g=fixture();g.args.expectedTemplateName='Other template';assert.equal((await g.run('inspect')).status,'frontend-sync-blocked');
+});
+test('production/beta mismatch, invalid template and stale backend version block synchronization',async()=>{
+ const f=fixture();f.args.expectedDesignOrigin='https://yun-beta.kujiale.com';assert.match((await f.run('inspect')).error,/environment mismatch/);
+ const g=fixture();g.args.expectedConfigUpdatedAt='2026-11-27 13:00:00';assert.match((await g.run('inspect')).error,/version differs/);
+ const h=fixture();h.dialog.innerText=h.dialog.innerText.replace(' 当前 默认',' 当前 已失效 默认');assert.match((await h.run('inspect')).error,/invalid/);
+ const p=fixture();p.args.expectedDesignOrigin='https://www.kujiale.com';p.args.expectedConfigUpdatedAt='2026-11-19 12:00:00';assert.equal((await p.run('inspect')).status,'frontend-sync-inspected');
+ const record=p.box.__drawingFrontendSyncRecords.get(p.args.requestId);record.phase='awaiting-confirmation';p.dialog.innerText='更新配置 最新版本发布于 2026-11-18 12:00:00';record.dialogText=p.dialog.innerText;
+ assert.match((await p.run('confirm')).error,/Offered configuration version/);
 });
 test('a refresh is never resubmitted, and expired inspection cannot start a new update',async()=>{
  const f=fixture();await f.run('inspect');const rec=f.box.__drawingFrontendSyncRecords.get(f.args.requestId);rec.attempted=true;rec.phase='update-click-attempted';

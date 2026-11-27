@@ -35,7 +35,7 @@ export async function withTrustedLineInputs({chromeApi,tabId,values,target,run})
         const selected=[...document.querySelectorAll('.ant-select-selection-item')].filter(n=>n.getClientRects().length&&(n.getAttribute('title')||n.innerText).trim()===expected.expectedConfigName);
         const inputs=[...document.querySelectorAll('input[data-drawing-trusted-input]')].filter(n=>n.getAttribute('data-drawing-trusted-input')===req.nonce&&n.getClientRects().length&&!n.disabled&&!n.readOnly);
         if(customer!==expected.expectedCustomerName||selected.length!==1||inputs.length!==1)return{...req,error:'Input target or customer changed'};
-        if(expected.styleDomain==='annotation'&&['annotationName','fontSize'].includes(req.field)){
+        if(expected.styleDomain==='annotation'&&['annotationName','fontSize','dimensionLineLight','dimensionLineDark','extensionLineLight','extensionLineDark'].includes(req.field)){
           const record=JSON.parse(sessionStorage.getItem('drawingAnnotationEditV1:'+expected.requestId)||'null');
           if(!record||record.target.expectedConfigName!==expected.expectedConfigName||record.target.expectedCustomerName!==expected.expectedCustomerName||record.kind!==expected.annotationKind)return{...req,error:'Annotation operation receipt changed'};
           const input=inputs[0];
@@ -43,6 +43,12 @@ export async function withTrustedLineInputs({chromeApi,tabId,values,target,run})
             const labels={text:'文本',leader:'引线',dimension:'尺寸',elevation:'标高'};let parent=input.parentElement,owned=false;
             for(let i=0;parent&&i<10;i++,parent=parent.parentElement){const value=(parent.innerText||'').replace(/\s+/g,' ');if(value.includes('新建'+labels[expected.annotationKind]+'样式')&&value.includes('下一步')&&input.getAttribute('placeholder')==='请输入样式名称'){owned=true;break;}}
             if(!owned||!['create-attempt-recorded','create-name-input'].includes(record.phase))return{...req,error:'Bound annotation name wizard was not observed'};
+          }else if(req.field!=='fontSize'){
+            const keys=['dimensionLineLight','dimensionLineDark','extensionLineLight','extensionLineDark'];
+            const panels=[...document.querySelectorAll('.ant-modal-content,[role="dialog"]')].filter(n=>n.getClientRects().length&&(n.innerText||'').includes('新建尺寸样式'));
+            const panel=panels.find(n=>n.contains(input));
+            const fields=panel?[...panel.querySelectorAll('input[role="spinbutton"]')].filter(n=>n.getClientRects().length&&!n.disabled&&!n.readOnly):[];
+            if(expected.annotationKind!=='dimension'||record.phase!=='create-dimension-colors'||record.dimensionColors?.[req.field]!==req.value||fields.length!==5||fields[keys.indexOf(req.field)]!==input)return{...req,error:'Bound new dimension color field was not observed'};
           }else{
             let parent=input.parentElement,fontField=false;for(let i=0;parent&&i<6;i++,parent=parent.parentElement)if((parent.innerText||'').trim()==='字号')fontField=true;
             if(expected.annotationKind!=='text'||record.phase!=='font-edit-attempt-recorded'||record.style.id!==req.rowId||!fontField||!(document.body.innerText||'').includes('编辑文本样式'))return{...req,error:'Bound text font field was not observed'};

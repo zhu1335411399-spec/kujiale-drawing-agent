@@ -2,6 +2,8 @@
 
 ## 当前合同
 
+新增例外：仅尺寸新建向导可通过 `dimensionColors` 设置尺寸线／尺寸界线的浅底、深底 CAD 索引；已有尺寸样式规范编辑仍不支持。两层引用和保存验收见 [尺寸引用流程](dimension-reference-workflow.md)。下文“默认规范”指未显式指定的字段；不能把新建配色推广为已有尺寸样式可编辑。
+
 这些工具与线样式工具属于同一施工图 MCP 服务。先从 drawing_get_context 绑定 pageId、客户来源及配置名称，再按用户授权操作。四类名称为 text、leader、dimension、elevation，不能从客户样式名称推断类别。
 
 | 工具 | 行为 | 边界 |

@@ -23,7 +23,7 @@ function fixture({proof=true,open=false}={}){
   return[];
  },elementFromPoint(x){return nodes().find(n=>n!==hidden&&n.getBoundingClientRect().x+25===x)||body;}};
  const location={origin:'https://www.kujiale.com',hostname:'www.kujiale.com',protocol:'https:',port:'',pathname:'/tool/h5/bim',href:'https://www.kujiale.com/tool/h5/bim'};
- const box={document,location,performance:{timeOrigin:10},navigator:{userAgent:'Chrome/120 Edg/120'},innerWidth:1200,innerHeight:800,window:{},getComputedStyle:()=>({visibility:'visible'}),setTimeout:f=>f(),MouseEvent:class{constructor(type){this.type=type;}}};
+ const box={URL,document,location,performance:{timeOrigin:10},navigator:{userAgent:'Chrome/120 Edg/120'},innerWidth:1200,innerHeight:800,window:{},getComputedStyle:()=>({visibility:'visible'}),setTimeout:f=>f(),MouseEvent:class{constructor(type){this.type=type;}}};
  if(proof)box.__drawingAccountDisplayProof={url:location.href,documentEpoch:10,checkedAt:Date.now()-60000,companyDisplayName:'Fixture company'};
  vm.runInNewContext(script,box);
  return{box,clicks,run:args=>box.__drawingReadFrontendIdentity({expectedBrowser:'Edge',expectedCompanyName:'Fixture company',expectedTitle:'Fixture design',action:'hover',drawingTask:'inspect',navigationTask:'open-settings',...args})};

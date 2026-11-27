@@ -35,6 +35,15 @@ export function createProtocol(broker) {
           catch (error) { return fail(-32602, error.message); }
           try {
             const name = request.params.name;
+            if(name==='drawing_dimension_reference'||name==='drawing_inspect_view_config'){
+              let value;
+              try{value=await broker.page(args.pageId,'dimension-reference',{...args,...(name==='drawing_inspect_view_config'?{viewSettingsInspection:true}:{}),customerName:args.expectedCustomerName,mode:'inspect',styleDomain:'dimension-reference'});}
+              catch(e){if(!/Unsupported readonly operation/.test(e.message))throw e;value={status:'extension-reload-required',executed:false,saved:false,published:false,message:'新增尺寸引用模块尚未在实际浏览器扩展加载；请仅重新加载该扩展，不重试业务写入。'};}
+              const ok=['view-config-observed','dimension-reference-page-opened','dimension-reference-navigation-observed','dimension-reference-tree-expanded','dimension-reference-target-opened','dimension-reference-observed','dimension-reference-verified','dimension-reference-unchanged','dimension-reference-reload-scheduled','dimension-reference-save-verified','awaiting-fresh-page','customer-reload-required'].includes(value.status);
+              result={...(!ok?{isError:true}:{}),content:[{type:'text',text:JSON.stringify(value)}]};break;
+            }
+            if(name==='drawing_dimension_test_workflow'){const value=await broker.page(args.pageId,'load-customer-config',{...args,customerName:args.expectedCustomerName,mode:'inspect',styleDomain:'annotation',annotationKind:'dimension',dimensionWorkflow:true,...(args.action==='begin-create'?{configurationTask:'update'}:{})});result={...(value.status==='blocked'?{isError:true}:{}),content:[{type:'text',text:JSON.stringify(value)}]};break;}
+            if(name==='drawing_inspect_annotation_config'){const value=await broker.page(args.pageId,'load-customer-config',{...args,customerName:args.expectedCustomerName,mode:'inspect',styleDomain:'annotation-config'});result={...(value.status!=='annotation-config-observed'?{isError:true}:{}),content:[{type:'text',text:JSON.stringify(value)}]};break;}
             if(name==='drawing_capture_frontend_view'){
               try{const value=await broker.page(args.pageId,'frontend-capture',args);const {imageDataUrl,...metadata}=value;const match=imageDataUrl&&/^data:image\/(jpeg|png);base64,([A-Za-z0-9+/]*={0,2})$/.exec(imageDataUrl);if(value.captured&&!match)throw Error('Screenshot returned an invalid image format');result={...(value.status!=='frontend-view-captured'?{isError:true}:{}),content:[{type:'text',text:JSON.stringify(metadata)},...(match?[{type:'image',mimeType:'image/'+match[1],data:match[2]}]:[])]};}catch(error){if(!/Unsupported readonly operation/.test(error.message))throw error;result={isError:true,content:[{type:'text',text:JSON.stringify({status:'extension-reload-required',captured:false,effectVerified:false,message:'已加载的扩展尚无浏览器画面读取模块；请仅重新加载目标设计浏览器的施工图扩展一次。普通画布导出全黑不能用于效果验收。'})}]};}break;
             }
@@ -57,6 +66,12 @@ export function createProtocol(broker) {
               result={...(!['object-config-observed','object-properties-observed','object-fields-verified','object-save-verified'].includes(value.status)?{isError:true}:{}),content:[{type:'text',text:JSON.stringify(value)}]};break;
             }
             if(['drawing_search_annotation_styles','drawing_create_annotation_style','drawing_update_annotation_style','drawing_save_annotation_styles'].includes(name)){
+              if(name==='drawing_create_annotation_style'&&args.dimensionColors){
+                let capability;
+                try{capability=await broker.page(args.pageId,'dimension-reference',{action:'capabilities'});}
+                catch(e){if(!/Unsupported readonly operation/.test(e.message))throw e;}
+                if(capability?.dimensionColorsVersion!==1){result={isError:true,content:[{type:'text',text:JSON.stringify({status:'extension-reload-required',executed:false,saved:false,published:false,message:'尺寸新建颜色通道尚未加载；已在新建前停止，请重新加载实际扩展后再开始。'})}]};break;}
+              }
               const value=await dispatchAnnotationTool(broker,name,args);const ok=['annotation-search-read','annotation-fields-verified','annotation-save-verified'].includes(value.status);
               result={...(!ok?{isError:true}:{}),content:[{type:'text',text:JSON.stringify(value)}]};break;
             }

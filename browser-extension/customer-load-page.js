@@ -1,6 +1,9 @@
 // Bundled isolated-world adapter, not remote code. Inspection never submits a load.
 globalThis.__drawingCustomerLoadPage = async function(options) {
+  if(options.styleDomain==='dimension-reference')return globalThis.__drawingDimensionReference(options);
   // Backward-compatible transport for already-loaded extensions; public tool schemas remain separate.
+  if(options.dimensionWorkflow===true||options.styleDomain==='dimension-test')return globalThis.__drawingDimensionTest(options);
+  if(options.styleDomain==='annotation-config')return globalThis.__drawingAnnotationConfigRead(options);
   if(options.styleDomain==='object')return globalThis.__drawingObjectConfig(options);
   if(options.styleDomain==='annotation')return globalThis.__drawingAnnotationRuntime(options);
   if(options.configurationTask==='inspect-style-settings')return globalThis.__drawingStyleInspection(options);
@@ -373,6 +376,297 @@ globalThis.__drawingLineStyleAction = async function(options = {}) {
   return result;
 }
 
+// Bounded, read-only view configuration inspection and visible navigation.
+globalThis.__drawingInspectViewConfig=async function(o){
+ const out={status:'blocked',executed:false,writesExecuted:false,saved:false,published:false,complete:false};
+ const text=n=>(n?.innerText||n?.textContent||'').trim().replace(/\s+/g,' '),visible=n=>!!n?.getClientRects().length&&getComputedStyle(n).visibility!=='hidden';
+ const nodes=(s,r=document)=>[...r.querySelectorAll(s)].filter(visible),wait=ms=>new Promise(r=>setTimeout(r,ms));
+ const status=()=>text(document.querySelector('[class*="TopBarRightComponent-configDesc"]'));
+ const selected=(root)=>nodes('.ant-tree-node-selected .ant-tree-title [title]',root).filter(n=>n.getAttribute('title')?.trim()).map(n=>({id:n.getAttribute('title'),name:text(n)}));
+ const guard=(beforeSelection=false)=>{
+  if(location.origin!=='https://www.kujiale.com'||!location.pathname.endsWith('/drawing_config/config/view'))throw Error('Open the production view configuration page');
+  if(!(beforeSelection&&!status())&&(status()!==o.expectedStatus||/来自于\s*(.*?)\s+\d{4}-\d{2}-\d{2}/.exec(status())?.[1]?.trim()!==o.expectedCustomerName))throw Error('Configuration source/version changed');
+  if(nodes('.ant-select-selection-item').filter(n=>(n.getAttribute('title')||text(n))===o.expectedConfigName).length!==1)throw Error('Exact configuration required');
+  if(nodes('[role="dialog"],.ant-modal-content').length)throw Error('Close dialogs before view inspection');
+  const lists=nodes('[role="tabpanel"]').filter(n=>n.id?.endsWith('-panel-viewList'));if(lists.length!==1)throw Error('Unique view list panel required');
+  if(!beforeSelection){const target=selected(lists[0]);if(target.length!==1||target[0].id!==o.viewId||target[0].name!==o.viewName)throw Error('Selected view ID/name changed');}
+ };
+ try{
+  if(!['inspect','select-view','open-tab','select-category'].includes(o.action))throw Error('Unsupported read-only view action');
+  guard(o.action==='select-view');
+  if(o.action==='select-view'){
+   const list=nodes('[role="tabpanel"]').find(n=>n.id?.endsWith('-panel-viewList'));
+   const labels=nodes('.ant-tree-title [title]',list).filter(n=>n.getAttribute('title')===o.viewId&&text(n)===o.viewName);if(labels.length!==1)throw Error('Unique observed view ID/name required');
+   (labels[0].closest('.ant-tree-node-content-wrapper')||labels[0]).click();await wait(350);guard();
+  }
+  const index={properties:'0',objects:'1',annotations:'2'}[o.tab];if(index===undefined)throw Error('Exact view tab required');
+  if(['select-view','open-tab'].includes(o.action)){const tabs=nodes('[role="tab"]').filter(n=>n.id?.endsWith('-tab-'+index));if(tabs.length!==1)throw Error('Unique view tab required');tabs[0].click();await wait(300);guard();}
+  const panels=nodes('[role="tabpanel"]').filter(n=>n.id?.endsWith('-panel-'+index));if(panels.length!==1)throw Error('Open the bound view tab');const panel=panels[0];
+  if(o.action==='select-category'){
+   if(o.tab!=='annotations'||!o.categoryId||!o.categoryName)throw Error('Exact annotation category required');
+   const labels=nodes('.ant-tree-title [title]',panel).filter(n=>n.getAttribute('title')===o.categoryId&&text(n)===o.categoryName);if(labels.length!==1)throw Error('Unique visible category ID/name required');
+   (labels[0].closest('.ant-tree-node-content-wrapper')||labels[0]).click();await wait(300);guard();
+  }
+  const categories=selected(panel);if(o.categoryId&&(categories.length!==1||categories[0].id!==o.categoryId||categories[0].name!==o.categoryName))throw Error('Selected annotation category changed');
+  const context=n=>text(n.closest('.ant-form-item')||n.parentElement).slice(0,300);
+  const switches=nodes('[role="switch"]',panel).slice(0,30).map(n=>({checked:n.getAttribute('aria-checked'),disabled:!!n.disabled||n.getAttribute('aria-disabled')==='true',context:context(n),html:n.parentElement?.outerHTML?.slice(0,1600)}));
+  const fields=nodes('input,select,textarea,[role="combobox"]',panel).slice(0,45).map(n=>({tag:n.tagName,type:n.type||null,value:n.value??null,checked:['checkbox','radio'].includes(n.type)?n.checked:null,disabled:!!n.disabled,context:context(n)}));
+  const tables=nodes('table',panel).slice(0,4).map(t=>({headers:nodes('th',t).map(text),rows:nodes('tr[data-row-key]',t).slice(0,30).map(n=>({id:n.getAttribute('data-row-key'),classes:n.className,cells:nodes('td',n).map(text),checkboxes:nodes('input[type="checkbox"]',n).map(x=>({checked:x.checked,disabled:x.disabled})),switches:nodes('[role="switch"]',n).map(x=>({checked:x.getAttribute('aria-checked'),disabled:x.disabled}))}))}));
+  const buttons=nodes('button',panel).slice(0,35).map(n=>({label:text(n),disabled:!!n.disabled}));
+  const tree=nodes('.ant-tree-title [title]',panel).filter(n=>n.getAttribute('title')?.trim()).slice(0,100).map(n=>({id:n.getAttribute('title'),name:text(n)}));
+  const help=nodes('[title],[aria-describedby]',panel).map(n=>({title:n.getAttribute('title'),description:n.getAttribute('aria-describedby'),context:context(n)})).filter(x=>x.title||x.description).slice(0,35);
+  const custom=switches.filter(n=>n.context==='自定义设置');
+  const customization={enabled:custom.length===1&&['true','false'].includes(custom[0].checked)?custom[0].checked==='true':null,inheritanceSource:'not-verified'};
+  guard();return {...out,status:'view-config-observed',target:{viewId:o.viewId,viewName:o.viewName,tab:o.tab,categories},configStatus:status(),customization,switches,fields,tables,buttons,tree,help,visibleText:text(panel).slice(0,12000),limitations:['Current rendered view only; no custom toggle, object selection, parameter edits, save or publish performed.','Displayed values alone do not establish their inheritance source.']};
+ }catch(e){return {...out,error:e.message};}
+};
+
+// Fixed dimension-reference operations. No shared-style editing, publish or arbitrary code.
+globalThis.__drawingDimensionReference = async function(o) {
+  if(o.viewSettingsInspection)return typeof globalThis.__drawingInspectViewConfig==='function'?globalThis.__drawingInspectViewConfig(o):{status:'blocked',executed:false,error:'View inspector unavailable'};
+  const out = {build:'dimension-reference-1',status:'blocked',executed:false,saved:false,published:false};
+  const text = n => (n?.innerText || n?.textContent || '').trim().replace(/\s+/g,' ');
+  const visible = n => !!n?.getClientRects().length && getComputedStyle(n).visibility !== 'hidden';
+  const nodes = (s,r=document) => [...r.querySelectorAll(s)].filter(visible);
+  const wait = ms => new Promise(r=>setTimeout(r,ms));
+  const status = () => text(document.querySelector('[class*="TopBarRightComponent-configDesc"]'));
+  const source = s => /来自于\s*(.*?)\s+\d{4}-\d{2}-\d{2}/.exec(s)?.[1]?.trim();
+  const time = s => /\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.exec(s)?.[0];
+  const key = 'drawingDimensionReference:'+o.requestId;
+  let record = JSON.parse(sessionStorage.getItem(key)||'null');
+  const binding = JSON.stringify([location.origin,o.expectedCustomerName,o.expectedConfigName,o.scope,o.viewId||null,o.viewName||null,o.categoryId,o.categoryName]);
+  const put = () => sessionStorage.setItem(key,JSON.stringify(record));
+  const click = n => { n.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,button:0})); n.click(); };
+  const guard = (exact=true) => {
+    const path = o.scope==='view' ? 'view' : 'comment';
+    if(location.origin!=='https://www.kujiale.com'||(o.action==='open-page'?!/\/drawing_config\/config\/[a-z]+\/?$/.test(location.pathname):!location.pathname.endsWith('/drawing_config/config/'+path)))throw Error('Open the bound production configuration page');
+    if(source(status())!==o.expectedCustomerName||(exact&&status()!==o.expectedStatus))throw Error('Configuration source/version changed');
+    const configs=nodes('.ant-select-selection-item').filter(n=>(n.getAttribute('title')||text(n))===o.expectedConfigName);
+    if(configs.length!==1)throw Error('Configuration template is ambiguous');
+    if(nodes('[role="dialog"],.ant-modal-content').length||text(document.body).includes('自动进入只读模式'))throw Error('Close dialogs or resolve the read-only lock first');
+  };
+  const selected = () => {
+    const lists=o.scope==='view'?nodes('[role="tabpanel"]').filter(n=>n.id?.endsWith('-panel-viewList')):[];
+    if(lists.length>1)throw Error('View list is ambiguous');
+    const items=nodes('.ant-tree-node-selected .ant-tree-title [title]',lists[0]||document).filter(n=>n.getAttribute('title')?.trim());
+    if(items.length!==1)throw Error('Exactly one selected tree node with a real ID is required');
+    const item=items[0],id=item.getAttribute('title');
+    if(id!==(o.scope==='view'?o.viewId:o.categoryId)||text(item)!==(o.scope==='view'?o.viewName:o.categoryName))throw Error('Selected view/category ID or name changed');
+  };
+  const read = () => {
+    selected();let select,root;
+    if(o.scope==='view') {
+      const panels=nodes('[role="tabpanel"]').filter(n=>n.getAttribute('id')?.endsWith('-panel-2')&&nodes('tr[data-row-key]',n).length);
+      if(panels.length!==1)throw Error('Open the view annotation panel');
+      const rows=nodes('tr[data-row-key]',panels[0]).filter(n=>n.getAttribute('data-row-key')===o.categoryId);
+      if(rows.length!==1||!text(rows[0].querySelector('td')).endsWith(o.categoryName))throw Error('Exact annotation row ID and name required');
+      root=rows[0];const ss=nodes('.ant-select',root);if(ss.length!==1)throw Error('Unique dimension reference selector required');select=ss[0];
+    } else {
+      const ss=nodes('.ant-select').filter(n=>text(n.parentElement).startsWith('尺寸样式'));
+      if(ss.length!==1)throw Error('Unique annotation dimension selector required');select=ss[0];root=select.parentElement;
+    }
+    // Additional categories are accepted only with an actual dimension ancestor.
+    const known={AutoHouseType:'户型尺寸',AutoRoom:'房间尺寸',AutoDetail:'详细尺寸'};
+    if(known[o.categoryId]!==o.categoryName){
+      let ancestors=[];
+      if(o.scope==='view'){
+        const all=nodes('tr[data-row-key]',root.closest('[role="tabpanel"]'));
+        let depth=Number(/ant-table-row-level-(\d+)/.exec(root.className||'')?.[1]);
+        if(!Number.isInteger(depth))throw Error('Dimension row hierarchy unavailable');
+        for(let i=all.indexOf(root)-1;i>=0;i--){const level=Number(/ant-table-row-level-(\d+)/.exec(all[i].className||'')?.[1]);if(level<depth){ancestors.push({id:all[i].getAttribute('data-row-key'),name:text(all[i].querySelector('td'))});depth=level;}}
+      }else{
+        const all=treeState(),target=all.find(n=>n.id===o.categoryId&&n.name===o.categoryName);let depth=target?.depth;
+        if(target)for(let i=all.indexOf(target)-1;i>=0;i--)if(all[i].depth<depth){ancestors.push(all[i]);depth=all[i].depth;}
+      }
+      if(!ancestors.some(n=>n.id==='DimensionFolder'&&n.name.endsWith('尺寸标注')))throw Error('Selected category is not proven to be a dimension category');
+    }
+    const label=select.querySelector('.ant-select-selection-item');
+    const name=label?.getAttribute('title')||text(label);if(!name)throw Error('Current reference is not readable');
+    return {select,root,referenceName:name};
+  };
+  const snapshot = r => ({scope:o.scope,viewId:o.viewId||null,viewName:o.viewName||null,categoryId:o.categoryId,categoryName:o.categoryName,referenceName:r.referenceName});
+  const button = (label,root=document) => {
+    const found=nodes('button',root).filter(n=>text(n).replace(/\s/g,'')===label&&!n.disabled);
+    if(found.length!==1)throw Error('Unique '+label+' button required');return found[0];
+  };
+  const pickerState=()=>nodes('.ant-select-dropdown').map(n=>{const h=n.querySelector('.rc-virtual-list-holder');return {names:nodes('.ant-select-item-option',n).slice(0,60).map(x=>x.getAttribute('title')||text(x)),holder:h?{scrollTop:h.scrollTop,scrollHeight:h.scrollHeight,clientHeight:h.clientHeight}:null};});
+  const scrollPicker=async(holder,target)=>{
+    const before=holder.scrollTop;holder.scrollTop=target;holder.dispatchEvent(new Event('scroll',{bubbles:true}));await wait(100);
+    if(holder.scrollTop===before&&target!==before){holder.dispatchEvent(new WheelEvent('wheel',{bubbles:true,cancelable:true,deltaY:target-before,deltaMode:0}));await wait(160);}
+    return holder.scrollTop!==before;
+  };
+  const treeState=()=>nodes('.ant-tree-treenode').map(n=>{
+    const labels=nodes('.ant-tree-title [title]',n).filter(x=>x.getAttribute('title')?.trim());
+    if(labels.length!==1)return null;
+    return {id:labels[0].getAttribute('title'),name:text(labels[0]),depth:nodes('.ant-tree-indent-unit',n).length,expanded:n.getAttribute('aria-expanded')||(n.querySelector('.ant-tree-switcher_open')?'true':n.querySelector('.ant-tree-switcher_close')?'false':null),selected:!!n.querySelector('.ant-tree-node-selected'),node:n,label:labels[0]};
+  }).filter(Boolean);
+  const navigationState=()=>({tree:treeState().slice(0,120).map(({node,label,...r})=>r),tabs:nodes('[role="tab"]').map(n=>({id:n.id,name:text(n),selected:n.getAttribute('aria-selected')})),links:nodes('a[href]').filter(n=>/\/drawing_config\/config\/(comment|view)\/?$/.test(n.pathname||n.getAttribute('href'))).map(n=>({name:text(n),href:n.getAttribute('href')}))});
+  try {
+    if(!['open-page','locate','expand-tree','open-target','inspect','replace','save','verify'].includes(o.action))throw Error('Unsupported reference action');
+    if(record&&record.binding!==binding)throw Error('Receipt belongs to a different target');
+    if(o.action==='verify'&&record?.saveStatus&&/来自于\s*你的账号(?:\s|$)/.test(status()))return {...out,status:'customer-reload-required',currentStatus:status(),receiptId:o.requestId};
+    // Verification uses the acknowledged save version, never the pre-edit version.
+    guard(!(['verify','save'].includes(o.action)&&record?.saveStatus));
+    if(record?.saveStatus&&status()!==record.saveStatus)throw Error('Saved version changed; inspect concurrent changes');
+    if(o.action==='open-page'){
+      if(record&&!record.saveStatus)throw Error('Resolve the pending reference edit before navigation');
+      const path='/drawing_config/config/'+(o.scope==='view'?'view':'comment');
+      const links=nodes('a[href]').filter(n=>(n.pathname||n.getAttribute('href')).endsWith(path));
+      if(links.length!==1)throw Error('Unique observed configuration link required');links[0].click();await wait(300);
+      if(!location.pathname.endsWith(path))throw Error('Configuration page navigation not confirmed');
+      return {...out,status:'dimension-reference-page-opened',complete:false,configStatus:status(),...navigationState()};
+    }
+    if(o.action==='locate')return {...out,status:'dimension-reference-navigation-observed',complete:false,configStatus:status(),...navigationState()};
+    if(['expand-tree','open-target'].includes(o.action)){
+      if(record&&!record.saveStatus)throw Error('Resolve the pending reference edit before navigation');
+      if(!Array.isArray(o.treePath)||!o.treePath.length||o.treePath.length>12)throw Error('An observed tree path is required');
+      const last=o.treePath.at(-1);
+      if(o.action==='open-target'&&(last.id!==(o.scope==='view'?o.viewId:o.categoryId)||last.name!==(o.scope==='view'?o.viewName:o.categoryName)))throw Error('Navigation path must end at the bound target');
+      let depth=-1;
+      for(let i=0;i<o.treePath.length;i++){
+        const step=o.treePath[i],all=treeState(),matches=all.filter(n=>n.id===step.id&&n.name===step.name);
+        if(matches.length!==1)throw Error('Tree path entry is missing or ambiguous');
+        const item=matches[0];if(i&&item.depth!==depth+1)throw Error('Tree path hierarchy changed');
+        if(i){const prev=o.treePath[i-1];let parent;for(let j=all.indexOf(item)-1;j>=0;j--){if(all[j].depth<item.depth){parent=all[j];break;}}if(parent?.id!==prev.id||parent.name!==prev.name)throw Error('Tree ancestor changed');}
+        depth=item.depth;
+        if(i<o.treePath.length-1||o.action==='expand-tree'){if(item.expanded!=='true'){const switcher=item.node.querySelector('.ant-tree-switcher');if(!switcher||item.expanded===null)throw Error('Tree expander unavailable');switcher.click();await wait(200);}}
+        else{(item.label.closest('.ant-tree-node-content-wrapper')||item.label).click();await wait(250);}
+        guard();
+      }
+      if(o.action==='expand-tree')return {...out,status:'dimension-reference-tree-expanded',complete:false,configStatus:status(),...navigationState()};
+      if(o.scope==='view'){
+        const tabs=nodes('[role="tab"]').filter(n=>n.id?.endsWith('-tab-2'));if(tabs.length!==1)throw Error('Unique view annotation tab unavailable');tabs[0].click();await wait(250);
+        const panels=nodes('[role="tabpanel"]').filter(n=>n.id?.endsWith('-panel-2'));if(panels.length!==1)throw Error('Unique view annotation panel required');
+        const basic=nodes('label',panels[0]).filter(n=>text(n)==='基础设置');if(basic.length>1)throw Error('Basic settings mode is ambiguous');if(basic.length===1){basic[0].click();await wait(200);}
+      }
+      const current=read();return {...out,status:'dimension-reference-target-opened',complete:true,target:snapshot(current),configStatus:status()};
+    }
+    const current=read();
+    if(o.action==='inspect')return {...out,status:'dimension-reference-observed',complete:true,target:snapshot(current),configStatus:status(),picker:pickerState(),receipt:record?{phase:record.phase,original:record.original,replacementName:record.replacementName}:null};
+    if(o.action==='replace') {
+      const resume=record?.phase==='picker-open-attempted'&&record.original.referenceName===o.expectedReferenceName&&record.replacementName===o.replacementName&&current.referenceName===o.expectedReferenceName;
+      if(record&&!resume)return {...out,status:'reference-request-already-used',receiptId:o.requestId,phase:record.phase,target:snapshot(current),error:'Inspect the prior outcome; replacement was not repeated'};
+      if(current.referenceName!==o.expectedReferenceName)throw Error('Original reference changed');
+      if(current.referenceName===o.replacementName)return {...out,status:'dimension-reference-unchanged',target:snapshot(current)};
+      if(!resume){record={binding,phase:'picker-open-attempted',original:snapshot(current),replacementName:o.replacementName,epoch:performance.timeOrigin,beforeStatus:status()};put();}
+      if(!nodes('.ant-select-dropdown').some(n=>nodes('.ant-select-item-option',n).length)){
+        const selector=current.select.querySelector('.ant-select-selector');if(!selector)throw Error('Reference selector unavailable');click(selector);await wait(200);
+      }
+      // Walk only the observed picker; stop on partial, duplicate or ambiguous options.
+      const options=new Map();let complete=false,holder;
+      for(let i=0;i<60;i++) {
+        const drops=nodes('.ant-select-dropdown').filter(n=>nodes('.ant-select-item-option',n).length);
+        if(drops.length!==1)throw Error('Exactly one reference picker required');
+        holder=drops[0].querySelector('.rc-virtual-list-holder');
+        if(i===0&&holder?.scrollTop>0){await scrollPicker(holder,0);if(holder.scrollTop!==0)throw Error('Cannot enumerate picker from its beginning');}
+        for(const n of nodes('.ant-select-item-option',drops[0])) {
+          const name=n.getAttribute('title')||text(n),index=n.getAttribute('data-option-index')||n.getAttribute('id');
+          // Element identity distinguishes duplicate names even across virtual scroll pages.
+          if(nodes('.ant-select-item-option',drops[0]).filter(x=>(x.getAttribute('title')||text(x))===name).length>1)throw Error('Duplicate picker names');
+          let identity=index||name;
+          if(!index&&holder&&holder.scrollHeight>holder.clientHeight){
+            const top=n.getBoundingClientRect().top-holder.getBoundingClientRect().top+holder.scrollTop;
+            if(!Number.isFinite(top))throw Error('Virtual option position unavailable; inspect manually');
+            identity='position:'+Math.round(top);
+          }
+          const previous=options.get(identity);
+          if(previous&&previous.name!==name)throw Error('Picker recycled options without stable IDs');
+          options.set(identity,{name,node:n});
+        }
+        if(!holder||holder.scrollHeight<=holder.clientHeight||holder.scrollTop+holder.clientHeight>=holder.scrollHeight-1){complete=true;break;}
+        if(!await scrollPicker(holder,Math.min(holder.scrollHeight,holder.scrollTop+Math.max(1,holder.clientHeight-20))))break;
+      }
+      if(!complete)throw Error('Reference picker enumeration is incomplete');
+      // Re-find the target in the actual DOM; do not click a detached virtual node.
+      const wanted=[...options.values()].filter(n=>n.name===o.replacementName);
+      if(wanted.length!==1)throw Error('Replacement name is missing or duplicated');
+      if(holder){await scrollPicker(holder,0);if(holder.scrollTop!==0)throw Error('Cannot return to the beginning of the picker');}
+      let found;
+      for(let i=0;i<60;i++) {
+        const matches=nodes('.ant-select-item-option').filter(n=>(n.getAttribute('title')||text(n))===o.replacementName);
+        if(matches.length>1)throw Error('Replacement name is ambiguous');if(matches.length===1){found=matches[0];break;}
+        if(!holder||holder.scrollTop+holder.clientHeight>=holder.scrollHeight-1)break;
+        if(!await scrollPicker(holder,holder.scrollTop+Math.max(1,holder.clientHeight-20)))break;
+      }
+      if(!found)throw Error('Replacement option not currently visible');
+      if(status()!==o.expectedStatus||read().referenceName!==o.expectedReferenceName)throw Error('Target changed while inspecting options');
+      record.phase='replace-attempted';put();out.executed=true;click(found);await wait(250);
+      const after=read();if(after.referenceName!==o.replacementName)throw Error('Replacement readback failed');
+      record.phase='edited';record.updated=snapshot(after);put();
+      return {...out,status:'dimension-reference-verified',receiptId:o.requestId,target:record.updated,original:record.original};
+    }
+    if(!record||!['edited','save-open-attempted','save-confirm-attempted','reload-scheduled','saved'].includes(record.phase))throw Error('Verified reference receipt required');
+    if(current.referenceName!==record.replacementName)throw Error('Edited reference changed');
+    if(o.action==='save'&&record.phase==='edited') {
+      record.phase='save-open-attempted';put();out.executed=true;button('保存').click();await wait(250);
+      const prefix=('确认将基础配置'+o.expectedConfigName+'保存在'+o.expectedCustomerName).replace(/\s/g,'');
+      const all=nodes('[role="dialog"],.ant-modal-content').filter(n=>[prefix+'?',prefix+'？'].some(p=>text(n).replace(/\s/g,'').startsWith(p)));
+      const ds=all.filter(n=>!all.some(x=>x!==n&&n.contains(x)));if(ds.length!==1)throw Error('Exact customer save confirmation required');
+      record.phase='save-confirm-attempted';put();button('保存',ds[0]).click();
+      for(let i=0;i<120;i++){await wait(100);if(source(status())===o.expectedCustomerName&&time(status())>time(record.beforeStatus)){record.saveStatus=status();break;}}
+      if(!record.saveStatus)throw Error('Save acknowledgement unknown; do not repeat');
+      if(read().referenceName!==record.replacementName)throw Error('Reference changed after save');
+      record.phase='reload-scheduled';put();setTimeout(()=>location.reload(),300);
+      return {...out,status:'dimension-reference-reload-scheduled',receiptId:o.requestId,saveStatus:record.saveStatus};
+    }
+    if(!record.saveStatus)return {...out,status:'dimension-reference-needs-review',receiptId:o.requestId,phase:record.phase,error:'Save result unknown; inspect actual state without resubmitting'};
+    if(performance.timeOrigin===record.epoch)return {...out,status:'awaiting-fresh-page',receiptId:o.requestId,phase:record.phase};
+    record.phase='saved';put();return {...out,status:'dimension-reference-save-verified',saved:true,persistedReadback:true,serverApiVerified:false,receiptId:o.requestId,target:snapshot(current),saveStatus:record.saveStatus};
+  } catch(e) { return {...out,status:out.executed?'dimension-reference-needs-review':'blocked',error:e.message,receiptId:record?o.requestId:null,phase:record?.phase,picker:pickerState(),...navigationState()}; }
+};
+
+// Color input is permitted only in a newly-created dimension wizard.
+globalThis.__drawingDimensionColorFields=function(panel,root=document){
+ const wanted=['尺寸线:颜色(浅底)','尺寸线:颜色(深底)','尺寸界线:颜色(浅底)','尺寸界线:颜色(深底)'];
+ const fields=panel.fields.filter(f=>f.role==='spinbutton');
+ if(fields.length!==5||fields.slice(0,4).some((f,i)=>f.section+':'+f.context!==wanted[i]))throw Error('Dimension color field layout changed');
+ const inputs=[...root.querySelectorAll('input[role="spinbutton"]')].filter(n=>n.getClientRects().length&&!n.disabled&&!n.readOnly);
+ if(inputs.length!==5)throw Error('Dimension color input count changed');
+ const keys=['dimensionLineLight','dimensionLineDark','extensionLineLight','extensionLineDark'];
+ return Object.fromEntries(keys.map((k,i)=>[k,{value:fields[i].value,input:inputs[i]}]));
+};
+
+globalThis.__drawingDimensionTest=async function(o){
+const result={status:'blocked',saved:false,published:false,executed:false};const text=n=>(n?.innerText||n?.textContent||'').trim().replace(/\s+/g,' '),visible=n=>!!n?.getClientRects().length&&getComputedStyle(n).visibility!=='hidden',nodes=(s,r=document)=>[...r.querySelectorAll(s)].filter(visible),wait=ms=>new Promise(r=>setTimeout(r,ms));
+const key='drawingDimensionTest:'+o.requestId;let record=JSON.parse(sessionStorage.getItem(key)||'null');const put=()=>sessionStorage.setItem(key,JSON.stringify(record));
+const button=(label,r=document)=>{const a=nodes('button,a,[role="button"]',r).filter(n=>text(n).replace(/\s/g,'')===label&&!n.disabled);if(a.length!==1)throw Error('Unique '+label+' button required');return a[0];};
+try{if(location.origin!=='https://www.kujiale.com'||!location.pathname.includes('/drawing_config/config/'))throw Error('Not configuration page');const status=text(document.querySelector('[class*="TopBarRightComponent-configDesc"]'));if(status!==o.expectedStatus||!status.includes('来自于 '+o.expectedCustomerName+' '))throw Error('Configuration/source changed');if(!nodes('.ant-select-selection-item').some(n=>text(n)===o.expectedConfigName))throw Error('Template mismatch');
+if(record&&(record.name!==o.name||record.customer!==o.expectedCustomerName||record.config!==o.expectedConfigName))throw Error('Task parameters changed');
+if(o.action==='navigate-styles'){const a=nodes('a').filter(n=>n.getAttribute('href')?.endsWith('/config/style'));if(a.length!==1)throw Error('Unique observed styles link required');a[0].click();await wait(400);return{...result,status:'dimension-workflow-observed',url:location.origin+location.pathname};}
+if(o.action==='begin-create'){
+if(record&&record.phase!=='begin-attempted')throw Error('Creation already attempted; inspect existing task');if(!record){if(!location.pathname.endsWith('/config/style'))throw Error('Open styles first');const pre=await globalThis.__drawingStyleInspection({expectedConfigName:o.expectedConfigName,expectedCustomerName:o.expectedCustomerName,section:'annotation',annotationKind:'dimension',action:'inspect',limit:50});if(pre.status!=='style-settings-observed')throw Error(pre.error||'Dimension list unavailable');const rows=pre.page.tables.flatMap(t=>t.rows);if(rows.some(r=>r.cells.includes(o.name)))throw Error('Name already exists');if(pre.page.tables.some(t=>t.rowsTruncated)||nodes('.ant-pagination-next').some(n=>!n.classList.contains('ant-pagination-disabled')))throw Error('Complete dimension list required');record={name:o.name,customer:o.expectedCustomerName,config:o.expectedConfigName,phase:'begin-attempted',beforeRows:rows};put();button('新建样式').click();await wait(250);}const inputs=nodes('input').filter(n=>n.getAttribute('placeholder')==='请输入样式名称'&&!n.readOnly);if(inputs.length!==1)throw Error('Name wizard unavailable');sessionStorage.setItem('drawingAnnotationEditV1:'+o.requestId,JSON.stringify({target:{expectedConfigName:o.expectedConfigName,expectedCustomerName:o.expectedCustomerName},kind:'dimension',phase:'create-name-input',beforeRows:record.beforeRows,url:location.href}));await globalThis.__drawingTrustedFill(inputs[0],o.name,'annotationName',null);record.phase='next-attempted';put();button('下一步').click();await wait(350);record.phase='new-editor-open';put();result.executed=true;
+}
+if(!['inspect','begin-create'].includes(o.action))throw Error('Unsupported workflow action');
+const inspected=location.pathname.endsWith('/config/style')?await globalThis.__drawingStyleInspection({expectedConfigName:o.expectedConfigName,expectedCustomerName:o.expectedCustomerName,section:'annotation',annotationKind:'dimension',action:'inspect',limit:50}):null;
+const pop=nodes('.ant-modal-content,.ant-drawer-content,[role="dialog"]').filter(n=>text(n).includes('尺寸样式'));
+return{...result,status:'dimension-workflow-observed',record,inspection:inspected,editors:pop.map(n=>({text:text(n).slice(0,9000),html:n.outerHTML.slice(0,38000)})),visibleText:text(document.body).slice(-14000)};
+}catch(e){return{...result,error:e.message,record};}
+};
+// Fixed annotation-configuration inspection. No editing or save actions.
+globalThis.__drawingAnnotationConfigRead=async function(o){
+ const result={build:'annotation-config-read-1',status:'blocked',saved:false,published:false,writesExecuted:false,complete:false};
+ const text=n=>(n?.innerText||n?.textContent||'').trim().replace(/\s+/g,' '),visible=n=>!!n?.getClientRects().length&&getComputedStyle(n).visibility!=='hidden',nodes=(s,r=document)=>[...r.querySelectorAll(s)].filter(visible);
+ try{
+ if(!['inspect','close-load-dialog','select-exterior-dimensions'].includes(o.action))throw Error('Unsupported annotation inspection action');
+ if(location.origin!=='https://www.kujiale.com'||!/\/config\/comment\/?$/.test(location.pathname))throw Error('Not annotation configuration');
+ const status=text(document.querySelector('[class*="TopBarRightComponent-configDesc"]'));
+ if(!o.expectedStatus||status!==o.expectedStatus)throw Error('Configuration changed; read context');
+ if(!o.expectedCustomerName||!status.includes('来自于 '+o.expectedCustomerName+' '))throw Error('Customer source mismatch');
+ const dialogs=nodes('.ant-modal-content,[role="dialog"]').filter(n=>text(n).includes('载入配置'));const smallest=dialogs.filter(n=>!dialogs.some(x=>x!==n&&n.contains(x)));
+ if(o.action==='close-load-dialog'){
+ if(smallest.length!==1||!text(smallest[0]).includes('选择要载入的主账号'))throw Error('Unique inspected load dialog required');
+ const cancel=nodes('button',smallest[0]).filter(n=>text(n).replace(/\s/g,'')==='取消'&&!n.disabled);if(cancel.length!==1)throw Error('Unique cancel required');cancel[0].click();await new Promise(r=>setTimeout(r,250));if(visible(smallest[0]))throw Error('Load dialog did not close');result.dialogClosed=true;
+ }else if(o.action==='select-exterior-dimensions'){
+ if(smallest.length)throw Error('Close load dialog before navigation');const targets=nodes('.ant-tree-title').filter(n=>text(n)==='户型尺寸');if(targets.length!==1)throw Error('Unique exterior household dimension entry required');(targets[0].closest('.ant-tree-node-content-wrapper')||targets[0]).click();await new Promise(r=>setTimeout(r,350));if(text(document.querySelector('[class*="TopBarRightComponent-configDesc"]'))!==o.expectedStatus)throw Error('Configuration changed during navigation');result.categorySelected=true;const styleSelect=nodes('.ant-select').filter(n=>text(n.parentElement).startsWith('尺寸样式'));if(styleSelect.length!==1)throw Error('Unique dimension style selector required');const chooser=styleSelect[0].querySelector('.ant-select-selector');chooser.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,button:0}));await new Promise(r=>setTimeout(r,250));result.styleCandidates=nodes('.ant-select-item-option').slice(0,60).map(n=>({name:text(n),title:n.getAttribute('title'),html:n.outerHTML.slice(0,2600)}));
+ }else if(o.action!=='inspect')throw Error('Unsupported inspection action');
+ const tabs=nodes('[role="tab"]').map(n=>({name:text(n),selected:n.getAttribute('aria-selected')}));
+ const selects=nodes('.ant-select').map(n=>({value:text(n.querySelector('.ant-select-selection-item')),id:n.querySelector('input')?.id||null,context:text(n.closest('label,.ant-form-item')||n.parentElement).slice(0,240),html:n.outerHTML.slice(0,1800)})).slice(0,15);
+ const tree=nodes('[role="treeitem"],.ant-tree-treenode').slice(0,90).map(n=>({name:text(n),key:n.getAttribute('data-key')||n.getAttribute('data-row-key'),selected:n.getAttribute('aria-selected'),expanded:n.getAttribute('aria-expanded'),classes:n.className}));
+ const fields=nodes('input:not([type="search"]),textarea,button[role="switch"]').slice(0,35).map(n=>({tag:n.tagName,type:n.type,role:n.getAttribute('role'),value:n.value??null,checked:n.getAttribute('aria-checked')??(n.type==='checkbox'?n.checked:null),disabled:!!n.disabled,label:n.getAttribute('aria-label'),context:text(n.closest('label,.ant-form-item')||n.parentElement).slice(0,350)}));
+ return {...result,status:'annotation-config-observed',configStatus:status,tabs,selects,tree,fields,visibleText:text(document.body).slice(0,10000),dialogs:smallest.map(text),limitations:['Current rendered annotation page only; no rule or reference edits; classification coverage incomplete.']};
+ }catch(e){return {...result,error:e.message};}
+};
+
 // Fixed read-only inspection of style settings. Never set values, create, save or publish.
 globalThis.__drawingStyleInspection=async function(options){
   const result={build:'style-inspection-1',status:'blocked',saved:false,published:false,writesExecuted:false,viewChanged:false};
@@ -507,6 +801,18 @@ globalThis.__drawingAnnotationRuntime=async function(options){
   record.phase='create-name-input';put(options.requestId,record);await globalThis.__drawingTrustedFill(wizard.input,options.name,'annotationName',null);
   guard();record.phase='create-next-attempt-recorded';put(options.requestId,record);uniqueButton('下一步',wizard.root).click();await wait(400);
   const editor=await inspect({action:'inspect'});if(editor.status!=='editor-observed'||editor.dialogs.length!==1||editor.dialogs[0].editorType!==kind)throw Error('Annotation specification wizard did not match the requested category');
+  if(options.dimensionColors){
+   if(kind!=='dimension'||typeof globalThis.__drawingDimensionColorFields!=='function')throw Error('Dimension color adapter unavailable');
+   const colors=globalThis.__drawingDimensionColorFields(editor.dialogs[0]);
+   record.phase='create-dimension-colors';record.dimensionColors=options.dimensionColors;put(options.requestId,record);
+   for(const [field,value] of Object.entries(options.dimensionColors))await globalThis.__drawingTrustedFill(colors[field].input,value,field,null);
+   const check=await inspect({action:'inspect'});if(check.status!=='editor-observed'||check.dialogs[0]?.editorType!=='dimension')throw Error('New dimension wizard changed');
+   const actual=globalThis.__drawingDimensionColorFields(check.dialogs[0]);
+   for(const [field,before]of Object.entries(colors))if(actual[field].value!==(options.dimensionColors[field]??before.value))throw Error('Dimension color readback failed: '+field);
+   const unchanged=p=>p.fields.filter(f=>!(f.role==='spinbutton'&&['尺寸线','尺寸界线'].includes(f.section))).map(f=>[f.section,f.context,f.value,f.checked,f.displayValue]);
+   if(JSON.stringify(unchanged(editor.dialogs[0]))!==JSON.stringify(unchanged(check.dialogs[0])))throw Error('Other dimension fields changed');
+   record.expectedFields={dimensionColors:options.dimensionColors};
+  }
   record.phase='create-complete-attempt-recorded';record.defaultFields=editor.dialogs[0].fields;put(options.requestId,record);uniqueButton('完成').click();await wait(350);
  };
  const rowNode=id=>{const rows=nodes('tr[data-row-key]').filter(n=>n.getAttribute('data-row-key')===id);if(rows.length!==1)throw Error('Exact annotation row was not observed');return rows[0];};
@@ -550,7 +856,7 @@ globalThis.__drawingAnnotationRuntime=async function(options){
   if(['create','update'].includes(options.annotationTask)){
    if(globalThis.__drawingAnnotationInputVersion!==1)throw Error('Reload the Chrome extension once to enable the annotation input channel');
    guard();if(text(document.body).includes('自动进入只读模式'))throw Error('Configuration is locked in read-only mode');
-   const signature=JSON.stringify([target,kind,options.annotationTask,options.name||null,options.expectedStyle||null,options.changes||null]);
+   const signature=JSON.stringify([target,kind,options.annotationTask,options.name||null,options.expectedStyle||null,options.changes||null,options.dimensionColors||null]);
    const prior=get(options.requestId);if(prior?.signature&&prior.signature!==signature)throw Error('Annotation request ID belongs to different parameters');
    const resumeNameWizard=options.annotationTask==='create'&&prior&&['create-attempt-recorded','create-name-input'].includes(prior.phase)&&nameWizard()&&prior.kind===kind&&prior.target.expectedConfigName===target.expectedConfigName&&prior.target.expectedCustomerName===target.expectedCustomerName;
    if(prior&&!resumeNameWizard)return{...result,status:'request-already-used',receiptId:options.requestId,previousStatus:prior.phase,style:prior.style||null,error:'Read actual outcome before retrying; no repeated creation'};
@@ -606,6 +912,12 @@ globalThis.__drawingAnnotationRuntime=async function(options){
   guard();await verifyRows();
   for(const r of expectedStyles.filter(r=>r.expectedFields?.fontSize)){
    await search(r.style.name,r.kind);const p=await inspect({action:'open-editor',annotationKind:r.kind,styleId:r.style.id});if(p.status!=='editor-observed'||!p.openedByInspector)throw Error('Saved text style editor unavailable');const actual=p.dialogs[0].fields.find(f=>f.context==='字号')?.value;await inspect({action:'close-editor',styleId:r.style.id});if(actual!==r.expectedFields.fontSize)throw Error('Saved font size did not persist');
+  }
+  for(const r of expectedStyles.filter(r=>r.expectedFields?.dimensionColors)){
+   await search(r.style.name,'dimension');const p=await inspect({action:'open-editor',annotationKind:'dimension',styleId:r.style.id});
+   if(p.status!=='editor-observed'||!p.openedByInspector)throw Error('Saved dimension style unavailable');
+   try{const actual=globalThis.__drawingDimensionColorFields(p.dialogs[0]);for(const [field,value]of Object.entries(r.expectedFields.dimensionColors))if(actual[field].value!==value)throw Error('Saved dimension color mismatch: '+field);}
+   finally{await inspect({action:'close-editor',styleId:r.style.id});}
   }
   batch.phase='saved';sessionStorage.setItem(batchKey,JSON.stringify(batch));
   return{...result,status:'annotation-save-verified',saved:true,persistedReadback:true,serverApiVerified:false,receiptIds,styles:expectedStyles.map(r=>({annotationKind:r.kind,...r.style,...r.expectedFields})),saveStatus:batch.saveStatus};
