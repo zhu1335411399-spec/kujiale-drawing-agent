@@ -1,4 +1,5 @@
 import {dimensionReferenceTool,viewConfigReadTool,dimensionColorsSchema,validateDimensionReference,validateDimensionColors} from './dimension-reference-tools.mjs';
+import {apiFieldProbeTool} from './api-field-probe-tool.mjs';
 const writeTarget = {
   pageId: { type: 'string', minLength: 1, maxLength: 120 },
   expectedConfigName: { type: 'string', minLength: 1, maxLength: 200 }
@@ -8,6 +9,7 @@ const objectTarget={...writeTarget,expectedStatus:{type:'string',minLength:1,max
 const objectPropertySchema=(snapshot)=>({type:'object',additionalProperties:false,minProperties:1,properties:Object.fromEntries(['selectable','sectionMode','hideSideElevation'].map(k=>[k,{type:'object',additionalProperties:false,properties:{mode:{type:'string',enum:snapshot?['custom','parent','unmarked']:['custom','parent']},value:k==='sectionMode'?{type:'string',enum:[...(snapshot?['请选择']:[]),'剖到显示截面','剖到显示整体','剖到不显示']}:{type:'boolean'}},required:snapshot?['mode','value']:['mode']} ])),...(snapshot?{required:['selectable','sectionMode','hideSideElevation']}:{})});
 
 export const tools = [
+apiFieldProbeTool,
 dimensionReferenceTool,
 viewConfigReadTool,
 {name:'drawing_dimension_test_workflow',description:'兼容诊断入口，仅支持检查、导航样式页和打开新建向导。完整新建使用drawing_create_annotation_style，引用和保存使用drawing_dimension_reference；不再声明未实现动作。',annotations:{readOnlyHint:false,destructiveHint:false},inputSchema:{type:'object',additionalProperties:false,properties:{pageId:{type:'string'},expectedStatus:{type:'string'},expectedCustomerName:{type:'string'},expectedConfigName:{type:'string'},requestId:{type:'string',minLength:8},name:{type:'string'},action:{type:'string',enum:['inspect','navigate-styles','begin-create']},colorIndex:{type:'string'},expectedOriginal:{type:'string'}},required:['pageId','expectedStatus','expectedCustomerName','expectedConfigName','requestId','name','action']}},
@@ -75,7 +77,7 @@ viewConfigReadTool,
   },
   {
     name: 'drawing_read_api',
-    description: 'Read a fixed drawing API resource using the selected browser login. observed-requests lists current resource paths/query keys only; templates requests the template list. Business response structure is not yet live verified. No arbitrary URL, save or publish.',
+    description: 'Read fixed drawing API resources using the selected browser login. full-config decodes the loaded customer root and table payloads through the bound microfrontend HTTP/WASM client, returning bounded table summaries and server binding checks. This path is Host-tested; templates and other shards remain separate. No arbitrary URL, configuration save or publish.',
     annotations: { readOnlyHint: true, openWorldHint: true },
     inputSchema: { type: 'object', additionalProperties: false,
       properties: { pageId: { type: 'string', minLength: 1, maxLength: 120 }, resource: { type: 'string', enum: ['observed-requests', 'templates', 'full-config'], maxLength: 30 } },
@@ -143,6 +145,7 @@ export function validateCall(name, value = {}) {
   if (!tool) throw new Error('Unknown tool');
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Arguments must be an object');
   const schema = tool.inputSchema;
+  if(name==='drawing_api_field_probe'&&(!/^[A-Za-z0-9_-]{8,100}$/.test(value.requestId||'')||!/^table-\d+$/.test(value.tableId||'')||value.expectedTitle===value.replacementTitle))throw Error('Exact observed table ID, unique request ID and distinct titles required');
   if(name==='drawing_sync_frontend_configuration'&&value.expectedConfigUpdatedAt!==undefined&&!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value.expectedConfigUpdatedAt))throw Error('Exact backend configuration save time required');
   if(name==='drawing_dimension_reference')validateDimensionReference(value);
   if(name==='drawing_create_annotation_style')validateDimensionColors(value);

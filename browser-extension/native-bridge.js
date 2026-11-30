@@ -189,8 +189,9 @@ export async function perform(task) {
   if (task.operation === 'api-read') {
     const tab = await chrome.tabs.get(task.args.tabId);
     if (pageRole(tab.url) !== 'config') throw new Error('Target must be a configuration page');
+    if (task.args.resource === 'full-config') await chrome.scripting.executeScript({target:{tabId:tab.id},world:'MAIN',files:['encrypted-config-page.js']});
     const [probe] = task.args.resource === 'full-config'
-      ? await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: 'MAIN', func: readEncryptedConfig })
+      ? await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: 'MAIN', func: () => globalThis.__drawingReadEncryptedConfig() })
       : await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readDrawingApi, args: [task.args] });
     if (task.args.resource === 'full-config' && probe?.result?.error === 'Page common package unavailable') {
       const frames = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, world: 'MAIN', func: () => {
@@ -206,6 +207,11 @@ export async function perform(task) {
     }
     if ((await chrome.tabs.get(tab.id)).url !== tab.url || !probe?.result) throw new Error('Page changed or API read failed');
     return probe.result;
+  }
+  if(task.operation==='api-field-probe'){
+    const tab=await chrome.tabs.get(task.args.tabId);if(pageRole(tab.url)!=='config')throw Error('Configuration page required');
+    if(collectingOptions)throw Error('Another browser operation is running');collectingOptions=true;
+    try{await chrome.scripting.executeScript({target:{tabId:tab.id},world:'MAIN',files:['api-config-runtime-page.js','api-field-probe-page.js']});const [probe]=await chrome.scripting.executeScript({target:{tabId:tab.id},world:'MAIN',func:o=>globalThis.__drawingApiFieldProbe(o),args:[task.args]});if(!probe?.result)throw Error('No API probe result; inspect same receipt');return probe.result;}finally{collectingOptions=false;}
   }
   if (task.operation === 'create-line-style') {
     if (collectingOptions) throw new Error('Another browser operation is running');

@@ -35,6 +35,7 @@ export function createProtocol(broker) {
           catch (error) { return fail(-32602, error.message); }
           try {
             const name = request.params.name;
+            if(name==='drawing_api_field_probe'){const value=await broker.page(args.pageId,'api-field-probe',args);result={...(value.status==='blocked'?{isError:true}:{}),content:[{type:'text',text:JSON.stringify(value)}]};break;}
             if(name==='drawing_dimension_reference'||name==='drawing_inspect_view_config'){
               let value;
               try{value=await broker.page(args.pageId,'dimension-reference',{...args,...(name==='drawing_inspect_view_config'?{viewSettingsInspection:true}:{}),customerName:args.expectedCustomerName,mode:'inspect',styleDomain:'dimension-reference'});}

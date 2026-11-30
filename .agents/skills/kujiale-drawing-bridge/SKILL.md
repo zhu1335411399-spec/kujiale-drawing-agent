@@ -49,6 +49,8 @@ description: 酷家乐施工图配置 Agent。用于区分企业账号自配置�
 
 ## 按需参考
 
+- 执行接口标题往返时读取 [接口标题往返](references/workflow.md#接口标题往返)。仅目录表标题完成本机 MCP 实测；源码注册不等于当前 Host 已发现，不能把还原业务值说成删除历史版本。
+
 - 涉及尺寸新建配色、外墙标注、注释与视图两层引用时，读取 [尺寸引用与验收](../drawing-annotation-workflow/references/dimension-reference-workflow.md)。先区分样式定义与视图覆盖，绑定前端 origin 和本轮后台版本；同名或已失效模板不能当作相同来源。
 
 - 处理对象配置时读取 [对象属性与显示样式](../drawing-object-workflow/references/object-config.md)。先区分大类、真分类、继承模式与浅深主题；剖切方式不是勾选框。完整原值快照绑定属性编辑，线样式引用替换不等于编辑共享样式；保存后还需核对企业模板、前端更新及视图自定义覆盖。
