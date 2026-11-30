@@ -6,7 +6,7 @@ export async function readEncryptedConfig() {
     const root=await ctx.readRoot(),table=await ctx.readTable(root);
     ctx.guard();
     return{...out,status:'decoded-customer-config',configurationParsed:true,customerBasicBindingMatched:true,
-      target:{customerName:ctx.customer,configName:ctx.configName},serverModifiedAt:root.gmtModified,
+      target:{customerName:ctx.customer,configName:ctx.configName},bindingEvidence:ctx.bindingEvidence,serverModifiedAt:root.gmtModified,
       configCount:root.jsonData.jsonInfos.length,
       configs:[{configType:'drawingRoot',jsonDataKeys:Object.keys(root.jsonData)},{configType:'tableConfig',jsonDataKeys:Object.keys(table.data)}],
       tables:table.data.viewConfigs.map(v=>({id:v.id,name:v.name,title:v.title,showTitle:v.showTitle,rowHeight:v.rowHeight,columnCount:table.data.definitions.find(d=>d.id===v.definitionID)?.fields?.length})),
