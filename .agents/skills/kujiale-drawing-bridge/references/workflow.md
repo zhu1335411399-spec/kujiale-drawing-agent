@@ -1,5 +1,19 @@
 # 保存与发布
 
+## 接口表格字段往返
+
+`drawing_table_field_probe` 复用标题探针的服务器快照、版本比较和两步保存流程，按白名单扩展字段，不接受任意字段路径、脚本或 URL。2026-11-30 实测目录表 `rowHeight`、`showTitle`、`showHeader`，以及现有明细表 `rowHeight` 的修改、独立回读和还原。标题原入口的实测记录仍保留；新工具的 title 分支只完成模拟测试，不将它独立宣称为新一轮实测。
+
+1. 通过 `drawing_get_context` 和 `drawing_read_api(full-config)` 重新绑定当前客户、基础配置及表格 ID、名称。业务验证前核对页面原值；有未保存手工修改时停止，避免混用界面草稿与服务器版本。
+2. 参数包括 `pageId`、`expectedCustomerName`、`expectedConfigName`、`expectedStatus`、`tableId`、`tableName`、`field`、`expectedValue`、`replacementValue`、`requestId`、`action`。值按字符串传入：title 为非空标题，rowHeight 为毫米数值，showTitle/showHeader 只能是 true/false。行高 0<值<=100 是探针的保守限制，不是平台完整范围声明。
+3. 同一 requestId 顺序调用 `inspect → write → verify → restore → verify`。inspect 从服务器备份；write 仅改一个目标业务字段；verify 比较整个表格配置和去除表格版本引用后的主配置；restore 写回原业务数据并再次核验。所有保存明确 publish=false。
+4. 同一回执不可更换目标、字段或值。遇到超时、未知结果或其他字段变化，先用同一回执 inspect/verify，禁止重复 write/restore。主配置和分片两次保存不构成原子事务或服务器 CAS，部分成功可能留下未引用分片版本。
+5. 完成后刷新、重载原客户并检查界面；页面控制不可用时单独标记“服务器还原通过、页面复验待完成”。前端企业模板、配置更新、图面和下载结果另验，不为接口实验自动发布或同步前端。
+
+优先使用 Host 直接暴露的工具；当前会话未发现新增入口时，可通过既有 8788 网关的 tools/call 验收，并明确这不是 Host 直接验收。仓库脚本 `scripts/run-table-field-probe.mjs` 只调用固定本机 MCP 工具，不自行访问业务 URL、不重试；本机参数文件包含目标信息，不提交到公开仓库。详细结果见 `docs/table-field-roundtrip-acceptance.md`（仓库根目录下）。
+
+当前未覆盖列宽、对齐、字段内容、范围、排序、新建、类型切换和图纸绑定；不同类型和字段逐项验证，不从一个字段推断全部表格能力。
+
 ## 接口标题往返
 
 此路径在 2026-11-30 完成现有目录表标题的真实服务器往返验证，不是通用表格写入能力。先通过 Host 的 drawing_read_api(full-config) 读取并绑定客户、基础配置及表格 ID；读取器从同页施工图沙箱取得 HTTP 模块和 WASM 编解码器，不复制凭据、不传任意 URL、不根据历史请求里的任意根 ID 写入。

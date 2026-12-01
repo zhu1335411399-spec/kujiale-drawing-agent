@@ -60,7 +60,7 @@ globalThis.__drawingReadEncryptedConfig = async function() {
       target:{customerName:ctx.customer,configName:ctx.configName},bindingEvidence:ctx.bindingEvidence,serverModifiedAt:root.gmtModified,
       configCount:root.jsonData.jsonInfos.length,
       configs:[{configType:'drawingRoot',jsonDataKeys:Object.keys(root.jsonData)},{configType:'tableConfig',jsonDataKeys:Object.keys(table.data)}],
-      tables:table.data.viewConfigs.map(v=>({id:v.id,name:v.name,title:v.title,showTitle:v.showTitle,rowHeight:v.rowHeight,columnCount:table.data.definitions.find(d=>d.id===v.definitionID)?.fields?.length})),
+      tables:table.data.viewConfigs.map(v=>({id:v.id,name:v.name,title:v.title,showTitle:v.showTitle,showHeader:v.showHeader,rowHeight:v.rowHeight,columnCount:table.data.definitions.find(d=>d.id===v.definitionID)?.fields?.length})),
       limitation:'Server customer/base IDs match the observed loaded-customer target; account display labels are not independent identity verification. Only root and table payloads decoded.'};
   } catch(e) {return{...out,status:'failed',configurationParsed:false,error:String(e.message).slice(0,500)};}
 }
