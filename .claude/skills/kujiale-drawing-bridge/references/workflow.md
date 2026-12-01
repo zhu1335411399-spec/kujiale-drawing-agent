@@ -147,4 +147,4 @@ Chrome + Edge 是不同账号同时登录的可选隔离方案，不是企业自
 4. 用户要求恢复时同一回执 restore、verify；拒绝并发覆盖。完整比较图纸分片和其他主配置业务值。保存两次请求非原子，不发布。
 5. 前端效果独立核对企业模板、更新成功提示和图面编号；未连接时保留待验，不能由服务器成功推定图面成功。教程的同步系统配置不自动执行。
 
-目前只读和前缀往返经本机 HTTP MCP 实测；Host 新工具发现单独核验。比例、目录树、生成规则、拼接关系及模板参数写入仍未接通。实际记录见 [图纸配置验收](https://github.com/zhu1335411399-spec/kujiale-drawing-agent/blob/main/docs/sheet-config-acceptance.md)。
+目前只读和前缀往返经本机 HTTP MCP 实测，前缀的前端目录图号已完成变化与还原；Host 新工具发现单独核验。比例、目录树、生成规则、拼接关系及模板参数写入仍未接通。实际记录见 [图纸配置验收](https://github.com/zhu1335411399-spec/kujiale-drawing-agent/blob/main/docs/sheet-config-acceptance.md)。

@@ -107,4 +107,4 @@ drawing_sync_frontend_configuration 已真实完成企业模板检查与更新�
 
 ## 图纸配置
 
-服务器只读目录与拼接摘要、已有文件夹 numberPrefix 单字段保存/回读/还原已通过本机 HTTP MCP。Host 新入口发现和前端效果另验；图纸和文件夹同名时按真实 nodeId、kind、parentId、linkedId 定位。新旧布局并存返回 mixed，不猜开关。详见 [图纸流程](workflow.md#图纸配置读取与编号往返) 和 [验收记录](https://github.com/zhu1335411399-spec/kujiale-drawing-agent/blob/main/docs/sheet-config-acceptance.md)。比例、目录增删、生成规则、拼接及模板参数写入未接通。
+服务器只读目录与拼接摘要、已有文件夹 numberPrefix 单字段保存/回读/还原已通过本机 HTTP MCP。编号前缀已完成前端目录图面变化与还原，其他字段图面另验；Host 新入口发现仍待验；图纸和文件夹同名时按真实 nodeId、kind、parentId、linkedId 定位。新旧布局并存返回 mixed，不猜开关。详见 [图纸流程](workflow.md#图纸配置读取与编号往返) 和 [验收记录](https://github.com/zhu1335411399-spec/kujiale-drawing-agent/blob/main/docs/sheet-config-acceptance.md)。比例、目录增删、生成规则、拼接及模板参数写入未接通。
