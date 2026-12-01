@@ -11,7 +11,7 @@
 | 对象配置（4） | `drawing_inspect_object_config`、`drawing_update_object_properties`、`drawing_replace_object_line_style`、`drawing_save_object_config` | [drawing-object-workflow](../../drawing-object-workflow/SKILL.md)。对象配置与标注对象不同；按真分类、主题和字段验收。 |
 | 前端同步与验收（6） | `drawing_read_frontend_account`、`drawing_read_frontend_identity`、`drawing_frontend_navigation`、`drawing_inspect_frontend_drawing`、`drawing_sync_frontend_configuration`、`drawing_capture_frontend_view` | [drawing-frontend-validation](../../drawing-frontend-validation/SKILL.md)。账号、企业模板、配置更新与实际图面各自核验；自动标注仍通过页面操作。 |
 | 诊断与接口研究（2） | `drawing_capture_api`、`drawing_read_api` | [kujiale-drawing-bridge](../../kujiale-drawing-bridge/SKILL.md)。诊断返回与网页接口合同未全部验收，不以 HTTP 成功代替业务成功。 |
-| 接口字段往返实验（2） | `drawing_api_field_probe`、`drawing_table_field_probe` | [接口表格字段往返](workflow.md#接口表格字段往返)。旧入口保留标题兼容；新入口按字段白名单处理标题、行高和显示开关。目录表行高和两个开关、明细表行高已通过本机 MCP 写入、服务器回读和还原；新增入口的 Host 发现及图面效果另验。 |
+| 接口字段往返实验（2） | `drawing_api_field_probe`、`drawing_table_field_probe` | [接口表格字段往返](workflow.md#接口表格字段往返)。旧入口保留标题兼容；新入口按字段白名单处理标题、行高和显示开关。目录表行高和两个开关、明细表行高已通过本机 MCP 写入、服务器回读和还原；新增入口已由 Host 直接调用 verify；写入经本机 MCP 实测，图面效果另验。 |
 | 通用保存与发布占位（2） | `drawing_save_config`、`drawing_publish_config` | [kujiale-drawing-bridge](../../kujiale-drawing-bridge/SKILL.md)。当前仅目标核对，不能执行通用保存或发布；不是可用写入能力。 |
 
 日常入口优先使用已支持的业务工具，旧实验和兼容诊断保留但不作为默认路径。通用保存与发布两个占位工具不能计入已完成写入功能。各字段与历史页面证据见 [能力分组](capabilities.md)。

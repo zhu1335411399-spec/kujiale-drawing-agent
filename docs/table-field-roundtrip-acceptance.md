@@ -34,7 +34,7 @@
 
 ## 接入与验证状态
 
-- 新工具已通过既有 localhost HTTP MCP 的 tools/call 实测；当前 Host 工具清单没有新增入口，不能宣称 Host 已直接调用它。
+- 新工具写入与还原通过既有 localhost HTTP MCP 的 tools/call 实测；2026-12-01 当前 Host 已发现新入口并直接调用 verify，返回 restored=true、actualValue=20，整个表格和其他主配置业务值比较通过。Host 直接 write/restore 不因只读核验成功而宣称已另行实测。
 - Host 的 drawing_read_api(full-config) 实际服务器读取通过；新增 showHeader 摘要便于核对开关。
 - 自动检查 228 项通过；新增案例覆盖数字和布尔值往返、未知字段保护、回执换绑拦截、并发变化及重复写入拒绝。
 - 六个业务入口保持不变，工具索引更新为 36 个，按需工作流补入主入口参考。
