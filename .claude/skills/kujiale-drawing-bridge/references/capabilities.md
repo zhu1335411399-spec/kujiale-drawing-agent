@@ -103,3 +103,8 @@ drawing_sync_frontend_configuration 已真实完成企业模板检查与更新�
 
 
 2026-11-20 已在真实设计端通过浏览器合成截图读取平面布置图，观察到两处柜体的红色加粗边线及黑色墙线，完成当前视图的颜色对照验收。不同绘图版本支持 scene2d 与 scene-2d 两类画布容器；同一文档的模块路由切换不视为换号，但仍核对来源、文档时期、账号名称、标题和截图前后状态。截图采用画布内稳定区域，以免浏览器调试提示条引发重排而误丢图。该证据不推广到其他视图，未测量图纸最终物理线宽。
+
+
+## 图纸配置
+
+服务器只读目录与拼接摘要、已有文件夹 numberPrefix 单字段保存/回读/还原已通过本机 HTTP MCP。Host 新入口发现和前端效果另验；图纸和文件夹同名时按真实 nodeId、kind、parentId、linkedId 定位。新旧布局并存返回 mixed，不猜开关。详见 [图纸流程](workflow.md#图纸配置读取与编号往返) 和 [验收记录](https://github.com/zhu1335411399-spec/kujiale-drawing-agent/blob/main/docs/sheet-config-acceptance.md)。比例、目录增删、生成规则、拼接及模板参数写入未接通。

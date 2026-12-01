@@ -1,3 +1,4 @@
+import {sheetReadTool,sheetFieldProbeTool,validateSheetProbe} from './sheet-config-tools.mjs';
 import {dimensionReferenceTool,viewConfigReadTool,dimensionColorsSchema,validateDimensionReference,validateDimensionColors} from './dimension-reference-tools.mjs';
 import {apiFieldProbeTool,tableFieldProbeTool,validateTableFieldProbe} from './api-field-probe-tool.mjs';
 const writeTarget = {
@@ -9,6 +10,7 @@ const objectTarget={...writeTarget,expectedStatus:{type:'string',minLength:1,max
 const objectPropertySchema=(snapshot)=>({type:'object',additionalProperties:false,minProperties:1,properties:Object.fromEntries(['selectable','sectionMode','hideSideElevation'].map(k=>[k,{type:'object',additionalProperties:false,properties:{mode:{type:'string',enum:snapshot?['custom','parent','unmarked']:['custom','parent']},value:k==='sectionMode'?{type:'string',enum:[...(snapshot?['请选择']:[]),'剖到显示截面','剖到显示整体','剖到不显示']}:{type:'boolean'}},required:snapshot?['mode','value']:['mode']} ])),...(snapshot?{required:['selectable','sectionMode','hideSideElevation']}:{})});
 
 export const tools = [
+sheetReadTool,sheetFieldProbeTool,
 apiFieldProbeTool,
   tableFieldProbeTool,
 dimensionReferenceTool,
@@ -146,6 +148,7 @@ export function validateCall(name, value = {}) {
   if (!tool) throw new Error('Unknown tool');
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Arguments must be an object');
   const schema = tool.inputSchema;
+  if(name==='drawing_sheet_field_probe')validateSheetProbe(value);
   if(name==='drawing_table_field_probe')validateTableFieldProbe(value);
   if(name==='drawing_api_field_probe'&&(!/^[A-Za-z0-9_-]{8,100}$/.test(value.requestId||'')||!/^table-\d+$/.test(value.tableId||'')||value.expectedTitle===value.replacementTitle))throw Error('Exact observed table ID, unique request ID and distinct titles required');
   if(name==='drawing_sync_frontend_configuration'&&value.expectedConfigUpdatedAt!==undefined&&!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value.expectedConfigUpdatedAt))throw Error('Exact backend configuration save time required');
