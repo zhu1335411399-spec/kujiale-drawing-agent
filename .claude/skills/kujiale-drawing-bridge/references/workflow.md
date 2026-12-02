@@ -141,10 +141,13 @@ Chrome + Edge 是不同账号同时登录的可选隔离方案，不是企业自
 
 ## 图纸配置读取与编号往返
 
-1. 先用 drawing_inspect_sheet_config 按实际 nodeId 或名称读取，并核对父节点、kind、linkedId 和 recordMatchCount；多同名和 complete=false 时继续定位或分页。目录树 ID 不等于配置 ID，没有覆盖记录不等于没有节点。
-2. 区分文件夹属性、图纸属性及新旧拼接；服务器返回 mixed 时以实际页面开关补充判断，不把旧布局字段存在当作已启用。
-3. 编号往返目前仅 drawing_sheet_field_probe 的 numberPrefix，仅已有文件夹记录。绑定客户、配置、状态、节点 ID/名称、原值与不同目标值；inspect 备份后 write，再 verify。结果不明只核验同一 requestId。
-4. 用户要求恢复时同一回执 restore、verify；拒绝并发覆盖。完整比较图纸分片和其他主配置业务值。保存两次请求非原子，不发布。
-5. 前端效果独立核对企业模板、更新成功提示和图面编号；未连接时保留待验，不能由服务器成功推定图面成功。教程的同步系统配置不自动执行。
+1. 先核对后台当前客户、配置及状态，再用 drawing_inspect_sheet_config 按实际 nodeId 或名称读取。遇到同名节点时用父节点、kind、linkedId 和 recordMatchCount 确认目标，必要时翻页。目录节点可能没有独立覆盖记录。
+2. 图号前缀写入调用 drawing_sheet_field_probe，只适用于已有覆盖记录的文件夹。用读取到的 nodeId、名称和原值绑定目标，先 inspect 备份，再 write 保存并 verify 回读。保存分两次请求。结果不明时仅用同一 requestId 核验，避免重复提交。
+3. 需要看图时，复用[前端同步与验收](../../drawing-frontend-validation/references/frontend-sync.md)。先核对方案和企业模板，再执行“图纸&清单 → 设置 → 更新配置”。确认更新成功，检查目录“图号”列的目标行，再抽查其他文件夹的图号。
+4. 临时验证结束后，使用同一 requestId 执行 restore、verify，再同步前端并核对原图号。正式修改按用户要求保留。发现并发变更时先重新核对配置。发布是独立操作，以用户明确指令为准。
 
-目前只读和前缀往返经本机 HTTP MCP 实测，前缀的前端目录图号已完成变化与还原；Host 新工具发现单独核验。比例、目录树、生成规则、拼接关系及模板参数写入仍未接通。实际记录见 [图纸配置验收](https://github.com/zhu1335411399-spec/kujiale-drawing-agent/blob/main/docs/sheet-config-acceptance.md)。
+Host 尚未发现图纸工具时，可在现有本机网关和浏览器桥接已连接的情况下，从仓库根目录运行 node scripts/run-sheet-config.mjs read <参数文件>，或按上面的顺序分别传入 inspect、write、verify、restore。参数文件使用当前页面证据，字段与对应 MCP 工具一致，action 由命令提供。真实客户参数保存在本机，验收时区分本机调用和 Host 直接调用。
+
+图纸编号已在目录图面完成变化和恢复验证。读到新旧拼接数据并存时，结合页面选项确认实际模式。比例、视图拼接、表格绑定及模板参数的写入仍待验证。先确认每类设置的写入字段、影响范围、前端验收和还原方式，再考虑单独建立图纸配置子 Skill。
+
+实际记录见 [图纸配置验收](https://github.com/zhu1335411399-spec/kujiale-drawing-agent/blob/main/docs/sheet-config-acceptance.md)。
