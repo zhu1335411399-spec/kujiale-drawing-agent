@@ -39,23 +39,30 @@ export function createCaptureStore(api, now = () => Date.now()) {
     expiresAt: s?.expiresAt, stopReason: s?.stopReason, error: s?.error,
     records: s?.records || [], totalBuffered: s?.records.length || 0, dropped: s?.dropped || 0,
     replayed: false, saved: false, published: false,
-    limitation: 'Known same-origin drawing API paths only. Refresh and worker restart retain records; browser restart or extension reload clears them. Encoded, binary and oversized bodies remain unparsed. DevTools may detach capture.' });
+    scope: s?.role || null,
+    limitation: s?.role === 'design'
+      ? 'Design tab: same-origin Fetch/XHR metadata only. Cross-origin requests and other transports are outside this capture. DevTools may detach capture.'
+      : 'Known same-origin drawing API paths only. Refresh and worker restart retain records; browser restart or extension reload clears them. Encoded, binary and oversized bodies remain unparsed. DevTools may detach capture.' });
   const expire = async (id, state) => state?.active && now() >= state.expiresAt ? finish(id, state, 'expired') : state;
   async function action(id, action) {
     if (!Number.isInteger(id) || !['start','read','stop','clear'].includes(action)) throw new Error('Invalid capture action');
     let state = await expire(id, await read(id));
     if (action === 'start') {
       const tab = await api.tabs.get(id);
-      if (pageRole(tab.url) !== 'config') throw new Error('Not a configuration page');
+      const role = pageRole(tab.url);
+      if (!role) throw new Error('Target must be a drawing configuration or design page');
       if (state?.active) return view(state);
       // Keep earlier records until explicitly cleared, including after refresh.
-      state = { records: state?.records || [], dropped: state?.dropped || 0,
-        origin: new URL(tab.url).origin, active: false, startedAt: now(), expiresAt: now() + ttl };
+      const origin = new URL(tab.url).origin;
+      const sameScope = state?.origin === origin && (state.role || 'config') === role;
+      state = { records: sameScope ? state.records : [], dropped: sameScope ? state.dropped : 0,
+        role, origin, active: false, startedAt: now(), expiresAt: now() + ttl };
       await save(id, state);
       let attached = false;
       try {
         await api.debugger.attach({ tabId: id }, '1.3'); attached = true;
-        await api.debugger.sendCommand({ tabId: id }, 'Network.enable', { maxPostDataSize: 16000, maxResourceBufferSize: 65536, maxTotalBufferSize: 1048576 });
+        const options = role === 'design' ? {} : { maxPostDataSize: 16000, maxResourceBufferSize: 65536, maxTotalBufferSize: 1048576 };
+        await api.debugger.sendCommand({ tabId: id }, 'Network.enable', options);
         state.active = true; await save(id, state);
         await api.alarms.create(alarm, { periodInMinutes: 0.5 });
       } catch (e) {
@@ -74,23 +81,37 @@ export function createCaptureStore(api, now = () => Date.now()) {
     const state = await expire(id, await read(id));
     if (!state?.active) return;
     const p = params;
+    const metadataOnly = state.role === 'design';
     if (method === 'Network.requestWillBeSent') {
       let u; try { u = new URL(p.request.url); } catch { return; }
-      if (u.origin !== state.origin || !/^\/(construction-cms\/api|dcs-drawing\/site\/api)\//.test(u.pathname)) return;
+      if (u.origin !== state.origin) return;
+      if (metadataOnly ? !['Fetch','XHR'].includes(p.type) : !/^\/(construction-cms\/api|dcs-drawing\/site\/api)\//.test(u.pathname)) return;
       // Redirects have another entry, never silently overwrite evidence.
-      state.records.push({ id: p.requestId, at: now(), document: p.loaderId,
-        method: p.request.method, path: u.pathname, query: clean(Object.fromEntries(u.searchParams)),
-        requestBody: p.request.hasPostData || p.request.postData !== undefined ? body(p.request.postData) : null, status: 'pending' });
+      const record = { id: p.requestId, at: now(), document: p.loaderId, method: p.request.method, status: 'pending' };
+      if (metadataOnly) {
+        record.path = u.pathname.split('/').map(segment =>
+          /^[a-z][a-z_-]{0,31}$/i.test(segment) || /^v\d{1,2}$/i.test(segment) ? segment : segment && ':segment'
+        ).join('/').slice(0, 240);
+        record.resourceType = p.type;
+      } else {
+        record.path = u.pathname;
+        record.query = clean(Object.fromEntries(u.searchParams));
+        record.requestBody = p.request.hasPostData || p.request.postData !== undefined ? body(p.request.postData) : null;
+      }
+      state.records.push(record);
     } else {
       const r = [...state.records].reverse().find(x => x.id === p.requestId);
       if (!r) return;
       if (method === 'Network.responseReceived') {
         r.status = p.response.status; r.contentType = p.response.mimeType;
-        const h = p.response.headers || {};
-        const length = Object.entries(h).find(([k]) => k.toLowerCase() === 'content-length')?.[1];
-        if (Number(length) > 16000) r.oversize = true;
+        if (!metadataOnly) {
+          const h = p.response.headers || {};
+          const length = Object.entries(h).find(([k]) => k.toLowerCase() === 'content-length')?.[1];
+          if (Number(length) > 16000) r.oversize = true;
+        }
       } else if (method === 'Network.loadingFinished') {
-        if (r.oversize || p.encodedDataLength > 65536) r.responseBody = { captured: false, format: 'oversize' };
+        if (metadataOnly) r.responseBody = { captured: false, format: 'metadata-only' };
+        else if (r.oversize || p.encodedDataLength > 65536) r.responseBody = { captured: false, format: 'oversize' };
         else {
           try {
             const value = await api.debugger.sendCommand({ tabId: id }, 'Network.getResponseBody', { requestId: p.requestId });
@@ -112,8 +133,13 @@ export function createCaptureStore(api, now = () => Date.now()) {
     const states = await api.storage.session.get(null);
     for (const [k,s] of Object.entries(states)) if (k.startsWith(prefix)) await expire(Number(k.slice(prefix.length)),s);
   }); });
-  api.tabs.onUpdated.addListener((id, change) => { if (change.url && pageRole(change.url) !== 'config') void serial(async () => {
-    const state = await read(id); if (state?.active) await finish(id,state,'left-configuration-page');
+  api.tabs.onUpdated.addListener((id, change) => { if (change.url) void serial(async () => {
+    const state = await read(id);
+    if (!state?.active) return;
+    const role = pageRole(change.url);
+    if (role !== (state.role || 'config') || new URL(change.url).origin !== state.origin) {
+      await finish(id, state, 'left-capture-scope');
+    }
   }); });
   api.tabs.onRemoved.addListener(id => { void serial(async () => {
     const state = await read(id); if (state?.active) { state.active = false; state.stopReason = 'tab-closed'; await save(id,state); }

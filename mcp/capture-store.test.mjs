@@ -67,10 +67,32 @@ test('attach failure is explicit, target rejection happens before attaching',asy
   const f=fixture(); f.api.debugger.attach=async()=>{throw Error('DevTools conflict');};
   assert.equal((await f.store.action(7,'start')).error,'DevTools conflict');
   f.api.tabs.get=async()=>({url:'https://other.example/'});
-  await assert.rejects(f.store.action(7,'start'),/Not a configuration/);
+  await assert.rejects(f.store.action(7,'start'),/drawing configuration or design page/);
 });
 test('leaving configuration scope stops capture and retains records',async()=>{
   const f=fixture(); await f.store.action(7,'start'); await f.emit('Network.requestWillBeSent',f.request());
   f.api.tabs.onUpdated.emit(7,{url:'https://www.kujiale.com/other'}); await f.store.idle();
   const s=await f.store.action(7,'read'); assert.equal(s.active,false); assert.equal(s.records.length,1);
+});
+
+test('design capture records only bounded same-origin Fetch/XHR metadata', async () => {
+  const f = fixture();
+  f.api.tabs.get = async () => ({url:'https://yun.kujiale.com/tool/h5/bim'});
+  assert.equal((await f.store.action(7,'start')).scope, 'design');
+  await f.emit('Network.requestWillBeSent', {...f.request('r1','https://yun.kujiale.com/drawing/123456/scale?token=secret'), type:'XHR'});
+  await f.emit('Network.requestWillBeSent', {...f.request('asset','https://yun.kujiale.com/icons'), type:'Image'});
+  await f.emit('Network.requestWillBeSent', {...f.request('other','https://www.kujiale.com/drawing/scale'), type:'Fetch'});
+  await f.emit('Network.responseReceived',{requestId:'r1',response:{status:204,mimeType:'application/json'}});
+  await f.emit('Network.loadingFinished',{requestId:'r1',encodedDataLength:30});
+  const read = await f.store.action(7,'read');
+  assert.deepEqual(read.records.map(({id,path,method,status}) => ({id,path,method,status})), [
+    {id:'r1', path:'/drawing/:segment/scale', method:'POST', status:204}
+  ]);
+  assert.equal('query' in read.records[0], false);
+  assert.equal('requestBody' in read.records[0], false);
+  assert.equal(read.records[0].responseBody.format, 'metadata-only');
+  assert.ok(f.calls.every(([name]) => ['attach','Network.enable'].includes(name)));
+  f.api.tabs.onUpdated.emit(7,{url:'https://www.kujiale.com/tool/h5/bim'});
+  await f.store.idle();
+  assert.equal((await f.store.action(7,'read')).stopReason, 'left-capture-scope');
 });

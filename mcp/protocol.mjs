@@ -63,6 +63,12 @@ export function createProtocol(broker) {
               const value=await broker.page(args.pageId,'frontend-identity',{...args,action:'inspect',drawingTask:'inspect'});
               result={content:[{type:'text',text:JSON.stringify(value)}]};break;
             }
+            if(name==='drawing_frontend_sheet_ratio'){
+              const encode=ratio=>ratio==='unset'?'1:':ratio;
+              const wire={...args,expectedRatio:encode(args.expectedRatio),targetRatio:encode(args.targetRatio),expectedSheets:args.expectedSheets?.map(row=>({...row,ratio:encode(row.ratio)})),targetSheets:args.targetSheets?.map(row=>({...row,ratio:encode(row.ratio)}))};
+              const value=await broker.page(args.pageId,'frontend-identity',{...wire,ratioTask:args.action,action:'hover',frameId:0,cacheResult:false});
+              result={...(!['ratio-observed','ratio-verified','ratio-persistence-verified'].includes(value.status)?{isError:true}:{}),content:[{type:'text',text:JSON.stringify(value)}]};break;
+            }
             if(['drawing_inspect_object_config','drawing_update_object_properties','drawing_replace_object_line_style','drawing_save_object_config'].includes(name)){
               const value=await dispatchObjectTool(broker,name,args);
               result={...(!['object-config-observed','object-properties-observed','object-fields-verified','object-save-verified'].includes(value.status)?{isError:true}:{}),content:[{type:'text',text:JSON.stringify(value)}]};break;

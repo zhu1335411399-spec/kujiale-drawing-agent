@@ -4,6 +4,21 @@ globalThis.__drawingReadFrontendIdentity=async function(options){
   const clean=s=>(s||'').trim().replace(/\s+/g,' ');
   const visible=n=>{if(!n?.getClientRects().length)return false;const r=n.getBoundingClientRect();if(r.width<=0||r.height<=0||r.x+r.width<=0||r.y+r.height<=0||r.x>=innerWidth||(typeof innerHeight==='number'&&r.y>=innerHeight))return false;for(let p=n;p&&p!==document.body;p=p.parentElement){const s=getComputedStyle(p);if(s.visibility==='hidden'||s.display==='none'||s.opacity==='0')return false;}return true;};
   const exposed=n=>{if(!visible(n))return false;if(typeof document.elementFromPoint!=='function')return true;const r=n.getBoundingClientRect(),top=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return!!top&&(top===n||n.contains(top)||(top!==document.body&&top!==document.documentElement&&top.contains(n)));};
+  const ratioRows=(dialog,includeOffscreen=false)=>[...dialog.querySelectorAll('tr')].filter(row=>includeOffscreen?row.getClientRects().length:visible(row)).map(row=>{
+    const [nameCell,paperCell,ratioCell]=Array.from(row.cells||[]);
+    const name=text(nameCell?.querySelector('.tui-table-row-cell-expanded > .tui-text-overflow')||nameCell),paper=text(paperCell);
+    if(!name||!paper||!ratioCell||name==='图纸列表')return null;
+    const inputs=[...ratioCell.querySelectorAll('input')].filter(input=>includeOffscreen?input.getClientRects().length:visible(input));
+    const input=inputs.length===1?inputs[0]:null;
+    const ratioText=text(ratioCell);
+    const denominator=/^\d+(?:\.\d+)?$/.test(input?.value||'')
+      ? input.value : /^1\s*[:：]\s*(\d+(?:\.\d+)?)$/.exec(ratioText)?.[1];
+    const indent=nameCell.querySelector('[class*="indent-level-"]');
+    const level=/(?:^|\s)indent-level-(\d+)(?:\s|$)/.exec(indent?.getAttribute('class')||'');
+    const expander=nameCell.querySelector('.tui-table-row-expand-icon:not(.tui-table-row-expand-icon-spaced)');
+    const leaf=!!nameCell.querySelector('.tui-table-row-expand-icon-spaced');
+    return{data:{name,paper,depth:level?Number(level[1]):null,ratio:denominator?`1:${denominator}`:null,ratioText},input,expander,leaf};
+  }).filter(Boolean);
   const workspace=()=>{const controls=[...document.querySelectorAll('[id="drawings-edit-views"],[id="drawings-generate-sheets"]')].filter(visible),selected=controls.filter(n=>exposed(n)&&n.classList.contains('selected'));return{stage:selected.length===1?(selected[0].id==='drawings-generate-sheets'?'drawing-layout':'drawing-editor'):controls.length?'drawing-unconfirmed':'design',drawingOpen:controls.length>0,templateVerified:false,configurationUpdated:false,effectVerified:false};};
   const browser=navigator.userAgent.includes('Edg/')?'Edge':navigator.userAgent.includes('Chrome/')?'Chrome':'unknown';
   const result={readerBuild:'frontend-identity-5',readAt:new Date().toISOString(),url:location.origin+location.pathname,browser,
@@ -57,6 +72,7 @@ globalThis.__drawingReadFrontendIdentity=async function(options){
       result.navigationTask=options.navigationTask;
       result.navigationOutcome=reached()?'observed':'unconfirmed';
     }
+    if(options.ratioTask)return await globalThis.__drawingFrontendRatio({options,text,visible,exposed,ratioRows,browser});
     if(options.drawingTask==='inspect'){
       const n=s=>[...document.querySelectorAll(s)].filter(visible);
       result.workspace=workspace();
@@ -65,7 +81,12 @@ globalThis.__drawingReadFrontendIdentity=async function(options){
       const entries=n('span,div,a,button,[role="menuitem"]').filter(exposed).filter(x=>text(x).length<80&&entryText.test(text(x))).filter(x=>![...x.children].some(c=>exposed(c)&&entryText.test(text(c))));
       result.fields=n('input,select,textarea,[role="combobox"],[role="switch"]').filter(x=>!['password','hidden'].includes(x.getAttribute('type'))&&!/password|token|secret|authorization/i.test((x.id||'')+' '+(x.getAttribute('name')||''))).slice(0,50).map(x=>({tag:x.tagName,type:x.getAttribute('type'),value:x.value??null,placeholder:x.getAttribute('placeholder'),label:x.getAttribute('aria-label'),context:text(x.parentElement).slice(0,220)}));
       result.templateControls=n('.tui-select,.ant-select,[role="listbox"]').slice(0,25).map(x=>({text:text(x).slice(0,220),context:text(x.parentElement).slice(0,300),classes:x.getAttribute('class')}));
-      result.dialogs=n('[role="dialog"],.ant-modal-content,.tui-modal-content').map(x=>({text:text(x).slice(0,5000),buttons:[...x.querySelectorAll('button')].filter(visible).map(text)}));
+      result.dialogs=n('[role="dialog"],.ant-modal-content,.tui-modal-content').map(x=>{
+        const dialog={text:text(x).slice(0,5000),buttons:[...x.querySelectorAll('button')].filter(visible).map(text)};
+        if(!dialog.text.startsWith('批量设置比例'))return dialog;
+        const rows=ratioRows(x).map(row=>row.data);
+        return {...dialog,ratioRows:rows.slice(0,120),ratioRowsTruncated:rows.length>120};
+      });
       return{...result,status:options.navigationTask?'frontend-navigation-observed':'frontend-drawing-observed',title:document.title,text:text(document.body).slice(0,14000),viewEntries:n('span,div,a').filter(exposed).filter(x=>['厨卫柜体图纸','厨卫图纸','全屋家具柜体图纸','全屋家具空间图纸','平面布置图','编辑视图'].includes(text(x))).filter(x=>![...x.children].some(c=>text(c)===text(x))).map(x=>({label:text(x),classes:x.getAttribute('class'),html:x.parentElement?.parentElement?.outerHTML.slice(0,4500)})),renderSurfaces:n('canvas,svg').filter(exposed).filter(x=>{const r=x.getBoundingClientRect();return r.width>=200&&r.height>=150;}).map(x=>({tag:x.tagName,id:x.id,classes:x.getAttribute('class'),bounds:rect(x),width:x.getAttribute('width'),height:x.getAttribute('height'),parents:(()=>{const a=[];for(let p=x.parentElement,i=0;p&&p!==document.body&&i<4;p=p.parentElement,i++)a.push({tag:p.tagName,classes:p.getAttribute('class'),id:p.id});return a;})(),strokeColors:x.tagName.toLowerCase()==='svg'?[...x.querySelectorAll('path,line,polyline,polygon')].slice(0,5000).reduce((a,n)=>{const c=n.getAttribute('stroke')||getComputedStyle(n).stroke;if(c&&c!=='none')a[c]=(a[c]||0)+1;return a;},{}):null})),navigationCandidates:entries.slice(0,35).map(x=>({label:text(x),tag:x.tagName,classes:x.getAttribute('class'),bounds:rect(x),ancestors:(()=>{const a=[];for(let p=x,i=0;p&&p!==document.body&&i<5;p=p.parentElement,i++)a.push({tag:p.tagName,classes:p.getAttribute('class'),role:p.getAttribute('role'),html:i===3?p.outerHTML.slice(0,9000):undefined});return a;})(),html:(x.closest('.tuipro-secondary-toolbar-item')||x.parentElement)?.outerHTML.slice(0,3000)})),iconEvidence,navigationEvidence:nav.slice(0,20).map(x=>({label:text(x),html:x.parentElement?.parentElement?.outerHTML.slice(0,6000)})),buttons:n('button,[role="button"],a').map(x=>({label:text(x).slice(0,100),title:x.getAttribute('title'),ariaLabel:x.getAttribute('aria-label'),disabled:!!x.disabled})).filter(x=>x.label||x.title||x.ariaLabel).slice(0,130),images:n('img').slice(0,40).map(x=>({alt:x.alt,title:x.getAttribute('title'),classes:x.getAttribute('class'),bounds:rect(x)})),labels:n('[title],[aria-label]').slice(0,100).map(x=>({label:text(x).slice(0,100),title:x.getAttribute('title'),ariaLabel:x.getAttribute('aria-label'),classes:x.getAttribute('class')})),frames:n('iframe').map(x=>({title:x.title,src:(()=>{try{const u=new URL(x.src,location.href);return u.origin+u.pathname}catch{return null}})()}))};
     }
     if(options.expectedCompanyName!==undefined&&(!options.expectedCompanyName?.trim()||options.expectedCompanyName.length>200))throw Error('Invalid expected company display name');
@@ -132,6 +153,247 @@ globalThis.__drawingReadFrontendIdentity=async function(options){
     }
   }catch(error){return{...result,status:'identity-read-failed',error:error.message};}
 };
+// Sheet and folder UI workflow. One confirmation commits the verified dialog draft.
+globalThis.__drawingFrontendRatio=async function({options,text,visible,exposed,ratioRows,browser}){
+  const decode=value=>value==='unset'||value==='1:'?null:value;
+  const o={...options,expectedRatio:decode(options.expectedRatio),targetRatio:decode(options.targetRatio),
+    expectedSheets:options.expectedSheets?.map(row=>({...row,ratio:decode(row.ratio)})),
+    targetSheets:options.targetSheets?.map(row=>({...row,ratio:decode(row.ratio)}))};
+  const epoch=performance.timeOrigin;
+  const url=location.href;
+  const folder=o.scope==='folder';
+  const applying=o.ratioTask==='apply';
+  const reopening=o.ratioTask==='verify-reopened';
+  const signature=value=>JSON.stringify(value);
+  const within=(row,path)=>row.path.length>path.length&&signature(row.path.slice(0,path.length))===signature(path);
+  const binding=signature([epoch,url,document.title,o.scope,o.keepUnset,o.sheetPath,o.expectedRatio,o.targetRatio,o.expectedSheets,o.targetSheets]);
+  const state=globalThis.__drawingRatioOperations??={requests:new Map(),busy:false};
+  const result={status:'ratio-blocked',documentEpoch:epoch,browser,title:document.title,sheetPath:o.sheetPath,scope:folder?'folder':'sheet',confirmationAttempted:false,verified:false,persistenceVerified:false};
+  const shown=(root,selector)=>[...root.querySelectorAll(selector)].filter(visible);
+  const dialogs=()=>{
+    const all=shown(document,'[role="dialog"],.ant-modal-content,.tui-modal-content');
+    return all.filter(n=>!all.some(x=>x!==n&&n.contains(x)));
+  };
+  const ratioDialog=()=>{
+    const all=dialogs();
+    if(!all.length)return null;
+    if(all.length!==1||!text(all[0]).startsWith('批量设置比例'))throw Error('Another dialog is open');
+    return all[0];
+  };
+  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  const awaitState=async read=>{
+    const expires=Date.now()+2500;
+    do{const value=read();if(value)return value;await wait(100);}while(Date.now()<expires);
+    throw Error('The expected page state did not appear');
+  };
+  const click=async (node,kind)=>{
+    if(folder&&!exposed(node))node?.scrollIntoView?.({block:'nearest'});
+    if(!exposed(node)||node.disabled||node.getAttribute('aria-disabled')==='true')throw Error('Control is unavailable or obscured');
+    await globalThis.__drawingRatioInput(node,kind);
+  };
+  const layoutTabs=()=>shown(document,'[id="drawings-generate-sheets"]').filter(exposed);
+  const ensureLayout=async()=>{
+    const layouts=layoutTabs();
+    if(layouts.length===1&&layouts[0].classList.contains('selected'))return;
+    const editors=shown(document,'[id="drawings-edit-views"]').filter(node=>exposed(node)&&node.classList.contains('selected'));
+    const layout=layouts[0];
+    if(layouts.length!==1||editors.length!==1||layout.parentElement!==editors[0].parentElement||
+        text(layout)!=='布局图纸'||layout.disabled||layout.getAttribute('aria-disabled')==='true')throw Error('A unique Layout Drawings switch is required in the current drawing workspace');
+    layout.click();
+    await awaitState(()=>{
+      if(location.href!==url||document.title!==o.expectedTitle)throw Error('The design changed while opening Layout Drawings');
+      if(dialogs().length)throw Error('A dialog appeared while opening Layout Drawings');
+      const tabs=layoutTabs();
+      return tabs.length===1&&tabs[0].classList.contains('selected');
+    });
+    result.layoutOpenedByTool=true;
+  };
+  const open=async()=>{
+    await ensureLayout();
+    const icon=await awaitState(()=>{
+      if(location.href!==url||document.title!==o.expectedTitle)throw Error('The design changed before opening the ratio dialog');
+      if(dialogs().length)throw Error('A dialog is already open');
+      const icons=shown(document,'svg').filter(x=>x.querySelector('use')?.getAttribute('xlink:href')==='#icon-piliangtiaozhengbili');
+      const control=icons.length===1&&icons[0].closest('i[class*="RightFunctionPanel-adjustyButton"]');
+      return control&&exposed(control)&&control;
+    });
+    await click(icon,'open');
+    return awaitState(ratioDialog);
+  };
+  const button=(dialog,label)=>{
+    const matches=shown(dialog,'button').filter(x=>text(x)===label);
+    if(matches.length!==1)throw Error('Expected ratio dialog button is missing or ambiguous: '+label);
+    return matches[0];
+  };
+  const indexRows=dialog=>{
+    const stack=[];
+    return ratioRows(dialog,folder).map(row=>{
+      const depth=row.data.depth;
+      if(depth===null||depth>stack.length)throw Error('Visible ratio tree hierarchy is incomplete');
+      stack.length=depth;
+      stack.push(row.data.name);
+      return {...row,path:[...stack]};
+    });
+  };
+  const uniqueAt=(rows,path)=>{
+    const matches=rows.filter(row=>JSON.stringify(row.path)===JSON.stringify(path));
+    if(matches.length>1)throw Error('The ratio tree path is ambiguous');
+    return matches[0];
+  };
+  const locate=async dialog=>{
+    for(let depth=1;depth<o.sheetPath.length;depth++){
+      const path=o.sheetPath.slice(0,depth);
+      const parent=uniqueAt(indexRows(dialog),path);
+      if(!parent?.expander||parent.leaf)throw Error('Target folder is missing or does not have an observed expand control');
+      const next=o.sheetPath.slice(0,depth+1);
+      if(!uniqueAt(indexRows(dialog),next)){
+        const alreadyExpanded=indexRows(dialog).some(row=>within(row,path));
+        if(alreadyExpanded)throw Error('Target is missing under the expanded folder');
+        await click(parent.expander,'expand');
+        try{await awaitState(()=>uniqueAt(indexRows(dialog),next));}catch(error){
+          result.unresolvedPath=next;
+          result.observedChildren=indexRows(dialog).filter(row=>within(row,path)).slice(0,20).map(row=>row.path);
+          throw error;
+        }
+      }
+    }
+    const target=uniqueAt(indexRows(dialog),o.sheetPath);
+    if(folder){
+      if(!target?.expander||target.leaf)throw Error('Target must be an expandable folder');
+      const expanded=new Set();
+      while(true){
+        const rows=indexRows(dialog);
+        const branches=rows.filter(row=>row.expander&&(within(row,o.sheetPath)||signature(row.path)===signature(o.sheetPath)));
+        const branch=branches.find(row=>!expanded.has(signature(row.path)));
+        if(!branch)break;
+        if(expanded.size>=24)throw Error('Folder contains too many branches for one confirmation');
+        uniqueAt(rows,branch.path);
+        if(!rows.some(row=>within(row,branch.path))){
+          await click(branch.expander,'expand');
+          await awaitState(()=>indexRows(dialog).some(row=>within(row,branch.path)));
+        }
+        expanded.add(signature(branch.path));
+      }
+      const children=indexRows(dialog).filter(row=>row.leaf&&within(row,o.sheetPath));
+      if(!children.length||children.length>36)throw Error('Folder must contain between 1 and 36 rendered sheets');
+      if(new Set(children.map(row=>signature(row.path))).size!==children.length)throw Error('Folder sheet paths are ambiguous');
+      return children;
+    }
+    if(!target?.leaf||!target.input)throw Error('Target must be a visible single sheet with a ratio input');
+    return [target];
+  };
+  const snapshot=dialog=>indexRows(dialog).map(row=>({path:row.path,ratio:row.data.ratio,paper:row.data.paper}));
+  const sheetValues=rows=>rows.map(({path,data})=>({path,ratio:data.ratio}));
+  const normalized=rows=>rows.map(({path,ratio})=>[signature(path),ratio]).sort(([a],[b])=>a.localeCompare(b));
+  const equalSheets=(left,right)=>signature(normalized(left))===signature(normalized(right));
+  const validRatio=value=>typeof value==='string'&&/^1:[1-9]\d{0,5}$/.test(value);
+  const supportedRatio=value=>value===null||validRatio(value);
+  if(state.busy)return {...result,error:'Another ratio operation is running'};
+  let ownedDialog=null;
+  let receipt=null;
+  let stage='validate';
+  state.busy=true;
+  try{
+    if(typeof globalThis.__drawingRatioInput!=='function')throw Error('Reload the browser extension to enable ratio input');
+    if(!['inspect','apply','verify-reopened'].includes(o.ratioTask)||document.title!==o.expectedTitle||
+        !Array.isArray(o.sheetPath)||o.sheetPath.length<(folder?1:2)||o.sheetPath.length>8||o.sheetPath.some(x=>typeof x!=='string'||!x.trim()||x.length>160))throw Error('Current design title and an exact drawing path are required');
+    const savedIds=[...new URL(url).searchParams].filter(([k,v])=>/^(designid|planid)$/i.test(k)&&v);
+    if(savedIds.length===1){
+      const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(location.origin+'|'+savedIds[0][0].toLowerCase()+'|'+savedIds[0][1]));
+      result.designRef=Array.from(new Uint8Array(bytes),byte=>byte.toString(16).padStart(2,'0')).join('');
+    }
+    if(reopening&&(!result.designRef||result.designRef!==o.designRef||!Number.isFinite(o.documentEpoch)||o.documentEpoch===epoch))throw Error('Reopen the same saved design in a new document before verifying persistence');
+    if(applying){
+      if(o.documentEpoch!==epoch||!/^[A-Za-z0-9_-]{8,100}$/.test(o.requestId||'')||
+          (!folder&&(!supportedRatio(o.expectedRatio)||!validRatio(o.targetRatio)||o.expectedRatio===o.targetRatio)))throw Error('A fresh document binding, request ID and distinct numeric ratios are required');
+      const existing=state.requests.get(o.requestId);
+      if(existing){
+        if(existing.binding!==binding)throw Error('Request ID is already bound to a different change');
+        return {...existing.result,replayed:false};
+      }
+      if(state.requests.size>=60)throw Error('Ratio request history is full; inspect a fresh design document');
+      if(ratioDialog())throw Error('Close the existing ratio dialog to discard any manual draft before applying');
+    }
+    stage='open';
+    let dialog=ratioDialog();
+    if(!dialog){dialog=await open();ownedDialog=dialog;}
+    result.dialogOpenedByTool=!!ownedDialog;
+    stage='locate';
+    const targets=await locate(dialog);
+    const originals=sheetValues(targets);
+    const original=targets[0].data.ratio;
+    if(folder)result.currentSheets=originals;else result.currentRatio=original;
+    const before=snapshot(dialog);
+    if(!applying){
+      if(reopening&&(folder?!equalSheets(originals,o.expectedSheets):original!==o.expectedRatio))throw Error('Reopened design does not contain the expected ratios');
+      if(ownedDialog){
+        ownedDialog=null;
+        await click(button(dialog,'取消'),'cancel');
+        await awaitState(()=>!ratioDialog());
+        result.dialogClosedByTool=true;
+      }
+      return {...result,status:reopening?'ratio-persistence-verified':'ratio-observed',visibleRows:before.length,persistenceVerified:reopening};
+    }
+    if(folder?!equalSheets(originals,o.expectedSheets):original!==o.expectedRatio)throw Error('The observed ratios differ from the expected original values');
+    const unset=targets.filter(row=>!validRatio(row.data.ratio));
+    if(unset.length&&(!folder||!o.keepUnset||unset.some(row=>row.data.ratio!==null||row.input?.value!==''||!/^1:\s*请设置$/.test(row.data.ratioText))))throw Error('At least one original ratio is unset or ambiguous and cannot be safely restored');
+    const writable=originals.filter(row=>validRatio(row.ratio));
+    if(!writable.length)throw Error('No numeric ratios are available for a reversible change');
+    if(unset.length)result.keptUnset=sheetValues(unset);
+    const desired=folder&&o.targetSheets?o.targetSheets:writable.map(({path})=>({path,ratio:o.targetRatio}));
+    const targetMap=new Map(desired.map(({path,ratio})=>[signature(path),ratio]));
+    if(targetMap.size!==writable.length||writable.some(({path})=>!validRatio(targetMap.get(signature(path)))))throw Error('Specify a numeric target for every writable sheet');
+    const changes=writable.filter(row=>targetMap.get(signature(row.path))!==row.ratio);
+    if(!changes.length)return {...result,status:'ratio-verified',verified:true,changedSheets:0};
+    stage='edit';
+    const applied=new Map();
+    const expectedRows=()=>before.map(row=>applied.has(signature(row.path))?{...row,ratio:applied.get(signature(row.path))}:row);
+    for(const row of changes){
+      const input=uniqueAt(indexRows(dialog),row.path)?.input;
+      const ratio=targetMap.get(signature(row.path));
+      const value=ratio.slice(2);
+      if(!input||input.disabled||input.readOnly)throw Error('Target ratio input is not editable');
+      if(!exposed(input))input.scrollIntoView?.({block:'nearest'});
+      try{await awaitState(()=>exposed(input));}catch(error){
+        const r=input.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+        result.obscuredBy=hit?.getAttribute('class')||hit?.tagName||null;
+        throw error;
+      }
+      stage='input';
+      await globalThis.__drawingRatioInput(input,'fill',value);
+      applied.set(signature(row.path),ratio);
+      stage='draft-readback';
+      await awaitState(()=>signature(snapshot(dialog))===signature(expectedRows())&&uniqueAt(indexRows(dialog),row.path)?.input?.getAttribute('value')===value);
+    }
+    if(folder)button(dialog,'确认').scrollIntoView?.({block:'nearest'});
+    stage='confirm';
+    if(location.href!==url||document.title!==o.expectedTitle||ratioDialog()!==dialog)throw Error('The design or ratio dialog changed before confirmation');
+    const confirm=button(dialog,'确认');
+    if(!exposed(confirm)||confirm.disabled||confirm.getAttribute('aria-disabled')==='true')throw Error('Ratio confirmation is unavailable');
+    result.confirmationAttempted=true;
+    receipt={binding,result:{...result,status:'ratio-unconfirmed'}};
+    state.requests.set(o.requestId,receipt);
+    await click(confirm,'confirm');
+    ownedDialog=null;
+    await awaitState(()=>!ratioDialog());
+    stage='verify';
+    dialog=await open();
+    ownedDialog=dialog;
+    const after=await locate(dialog);
+    if(signature(snapshot(dialog))!==signature(expectedRows()))throw Error('Fresh dialog does not match the expected scoped change');
+    const values=folder?{currentSheets:sheetValues(after),originalSheets:originals}:{currentRatio:after[0].data.ratio,originalRatio:original};
+    receipt.result={...result,...values,status:'ratio-verified',changedSheets:changes.length,verified:true};
+    return receipt.result;
+  }catch(error){
+    const blocked={...result,status:result.confirmationAttempted?'ratio-unconfirmed':'ratio-blocked',stage,error:error.message};
+    if(receipt)receipt.result=blocked;
+    return blocked;
+  }finally{
+    try{if(ownedDialog&&ratioDialog()===ownedDialog&&(!result.confirmationAttempted||stage==='verify'))await click(button(ownedDialog,'取消'),'cancel');}catch{/* No second confirmation or unrelated interaction. */}
+    state.busy=false;
+  }
+};
+
 // BEGIN GENERATED FRONTEND CONFIG SYNC
 // Export only the currently exposed drawing canvas. No app internals, browser tabs or unrelated windows.
 globalThis.__drawingCaptureFrontendView=async function(o){
