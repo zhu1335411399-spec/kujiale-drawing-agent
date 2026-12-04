@@ -1,4 +1,7 @@
 import { pageRole } from './pages.js';
+import { homeScope } from './frontend-account-reader.js';
+
+const detectablePageRole = url => pageRole(url) || (homeScope(url) ? 'home' : null);
 
 export const supportedSites = ['https://www.kujiale.com/*', 'https://beta.kujiale.com/*', 'https://yun.kujiale.com/*', 'https://yun-beta.kujiale.com/*'];
 
@@ -7,9 +10,9 @@ export function browserProfileScope(userAgent = navigator.userAgent) {
 }
 
 export async function collectPages(api = chrome) {
-  const tabs = (await api.tabs.query({ url: supportedSites })).filter(tab => pageRole(tab.url));
+  const tabs = (await api.tabs.query({ url: supportedSites })).filter(tab => detectablePageRole(tab.url));
   const pages = await Promise.all(tabs.map(async tab => {
-    const role = pageRole(tab.url);
+    const role = detectablePageRole(tab.url);
     const base = { role, tabId: tab.id, windowId: tab.windowId, title: tab.title || '', url: cleanUrl(tab.url), connected: false, constructionWorkspaceVerified: false };
     if (tab.discarded) return { ...base, detail: '标签页已休眠，尚未验证访问' };
     try {
@@ -24,7 +27,7 @@ export async function collectPages(api = chrome) {
       });
       const result = probe?.result;
       const current = await api.tabs.get(tab.id);
-      if (!result || result.href !== tab.url || current.url !== tab.url || pageRole(result.href) !== role) {
+      if (!result || result.href !== tab.url || current.url !== tab.url || detectablePageRole(result.href) !== role) {
         return { ...base, detail: '页面已跳转，等待重新检测' };
       }
       const connected = result.ready !== 'loading' && result.hasContent && !current.discarded;
@@ -39,7 +42,7 @@ export async function collectPages(api = chrome) {
   return { checkedAt: Date.now(), pages: pages.filter(page => {
     const final = finalTabs.get(page.tabId);
     const initial = tabs.find(tab => tab.id === page.tabId);
-    return final && final.url === initial.url && pageRole(final.url) === page.role;
+    return final && final.url === initial.url && detectablePageRole(final.url) === page.role;
   }) };
 }
 

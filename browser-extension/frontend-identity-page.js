@@ -48,6 +48,84 @@ globalThis.__drawingReadFrontendIdentity=async function(options){
     result.workspace=workspace();
     if(options.captureTask)return globalThis.__drawingCaptureFrontendView(options);
     if(options.syncTask)return globalThis.__drawingSyncFrontendConfig(options);
+    if(options.navigationTask==='recover-drawing-workspace'){
+      if(!options.recoveryAuthorized||document.title!==options.expectedTitle||location.href!==options.recoveryUrl||document.visibilityState!=='visible')throw Error('Recovery requires the selected visible design and matching workbench');
+      const epoch=performance.timeOrigin,origin=location.origin;
+      const onDesign=()=>performance.timeOrigin===epoch&&location.origin===origin&&document.title===options.expectedTitle&&document.visibilityState==='visible';
+      const dialogs=()=>[...document.querySelectorAll('[role="dialog"],.tui-modal-content,.ant-modal-content')].filter(visible);
+      const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+      const originalStage=result.workspace.stage;
+      const viewLabels=()=>{
+        if(workspace().stage!=='drawing-editor')return [];
+        const labels=[...document.querySelectorAll('span,div,a,[role="treeitem"]')].filter(exposed);
+        const heading=labels.find(n=>text(n)==='视图列表'&&n.getBoundingClientRect().left<innerWidth*.25);
+        if(!heading)return [];
+        const bottom=heading.getBoundingClientRect().bottom;
+        return labels.filter(n=>{
+          const r=n.getBoundingClientRect(),label=text(n);
+          return r.top>bottom&&r.right<Math.min(400,innerWidth*.32)&&label&&label!=='全部'&&label.length<=120&&
+            ![...n.children].some(child=>text(child)===label)&&!n.closest('button,input,select,[role="combobox"]');
+        });
+      };
+      const selectionDistance=n=>{
+        for(let p=n,i=0;p&&i<4;p=p.parentElement,i++){
+          if(p.getAttribute('aria-selected')==='true'||/\b(?:selected|active|[\w-]+[-_]selected(?:[_-][\w-]+)?)\b/i.test(p.getAttribute('class')||''))return i;
+        }
+        return Infinity;
+      };
+      const selectedView=n=>Number.isFinite(selectionDistance(n));
+      const originallySelected=viewLabels().filter(selectedView);
+      const nearest=Math.min(...originallySelected.map(selectionDistance));
+      const names=[...new Set(originallySelected.filter(n=>selectionDistance(n)===nearest).map(text))];
+      const lastSelection=globalThis.__drawingLastViewSelection;
+      const previousView=names.length===1?names[0]:lastSelection?.epoch===epoch&&names.includes(lastSelection.name)?lastSelection.name:null;
+      const targetView=clean(options.expectedViewName)||previousView;
+      if(dialogs().length)throw Error('Close or review the current dialog before recovery');
+      const existing=globalThis.__drawingAccountDisplayProof;
+      const age=Date.now()-existing?.checkedAt;
+      const fresh=existing?.documentEpoch===epoch&&existing.companyDisplayName===clean(options.expectedCompanyName)&&age>=0&&age<=30000;
+      if(!fresh){
+        if(result.workspace.drawingOpen){
+          const exits=[...document.querySelectorAll('i.tuipro-topbar-fixed-cancelicon')].filter(exposed);
+          if(exits.length!==1)throw Error('Unique observed drawing exit is required to refresh the account');
+          (exits[0].closest('button')||exits[0]).click();
+          for(let attempt=0;attempt<12&&workspace().drawingOpen&&!dialogs().length&&onDesign();attempt++)await wait(150);
+          if(dialogs().length)throw Error('Drawing exit requires review; no confirmation was clicked');
+          if(!onDesign()||workspace().drawingOpen)throw Error('Return to the original design could not be verified');
+        }
+        const avatars=candidateNodes().filter(accountAvatar);
+        if(avatars.length!==1)throw Error('Account avatar was not uniquely observed after returning to design');
+        const account=await globalThis.__drawingReadFrontendIdentity({...options,navigationTask:undefined,drawingTask:undefined,action:'hover',avatarKey:key(avatars[0])});
+        if(!onDesign()||account.status!=='display-name-match')throw Error('The displayed account does not match the original design');
+      }
+      if(!workspace().drawingOpen){
+        for(const navigationTask of ['open-drawing-menu','open-drawing-workspace']){
+          if(!onDesign()||dialogs().length)throw Error('Design changed or requires review before reopening drawings');
+          const step=await globalThis.__drawingReadFrontendIdentity({...options,navigationTask,action:'hover',drawingTask:'inspect'});
+          if(!workspace().drawingOpen&&step.navigationOutcome!=='observed')throw Error(step.error||'Drawing navigation was not observed');
+          if(workspace().drawingOpen)break;
+        }
+      }
+      if(!onDesign()||dialogs().length||!workspace().drawingOpen)throw Error('Drawing workspace or document could not be verified');
+      for(let attempt=0;attempt<12&&workspace().stage==='drawing-unconfirmed'&&onDesign()&&!dialogs().length;attempt++)await wait(150);
+      if(originalStage==='drawing-layout'&&workspace().stage!=='drawing-layout'){
+        const layout=document.getElementById('drawings-generate-sheets');
+        if(!layout||!exposed(layout))throw Error('The previous drawing layout tab is unavailable');
+        layout.click();await wait(500);
+        if(!onDesign()||dialogs().length||workspace().stage!=='drawing-layout')throw Error('The previous drawing layout tab could not be reopened');
+      }
+      let viewRestored=false;
+      if(targetView&&workspace().stage==='drawing-editor'){
+        const matches=viewLabels().filter(n=>text(n)===targetView);
+        if(matches.length!==1)throw Error('Target drawing view is missing or ambiguous: '+targetView);
+        if(!selectedView(matches[0]))matches[0].click();
+        for(let attempt=0;attempt<12&&!viewLabels().some(n=>text(n)===targetView&&selectedView(n))&&onDesign()&&!dialogs().length;attempt++)await wait(150);
+        viewRestored=onDesign()&&!dialogs().length&&viewLabels().some(n=>text(n)===targetView&&selectedView(n));
+        if(!viewRestored)throw Error('Target drawing view selection could not be verified: '+targetView);
+        globalThis.__drawingLastViewSelection={epoch,name:targetView};
+      }
+      return {...result,status:'frontend-navigation-observed',navigationTask:options.navigationTask,navigationOutcome:'observed',workspace:workspace(),accountRecovered:true,previousView,targetView,viewRestored};
+    }
     if(options.navigationTask){
       const proof=globalThis.__drawingAccountDisplayProof;
       if(!proof||!Number.isFinite(proof.documentEpoch)||new URL(proof.url).origin!==location.origin||proof.documentEpoch!==globalThis.performance?.timeOrigin||proof.companyDisplayName!==clean(options.expectedCompanyName)||!Number.isFinite(proof.checkedAt)||proof.checkedAt>Date.now()||document.title!==options.expectedTitle)throw Error('Refresh and confirm the displayed account and current design before navigation');
@@ -61,7 +139,12 @@ globalThis.__drawingReadFrontendIdentity=async function(options){
       const all=[...document.querySelectorAll('span,div,a,button,[role="menuitem"]')].filter(exposed).filter(n=>text(n)===label);
       const matches=all.filter(n=>!all.some(x=>x!==n&&n.contains(x)));
       if(matches.length!==1)throw Error('Observed frontend entry is missing or ambiguous: '+label);
-      const leaf=matches[0],drop=options.navigationTask==='open-settings'?leaf.closest('.tuipro-secondary-toolbar-icon-wrapper')?.querySelector('.tuipro-secondary-toolbar-icon-drop'):null;
+      const leaf=matches[0];
+      const toolbarSelector=options.navigationTask==='open-drawing-menu'?'.bim-topBar-drawings-entry':
+        options.navigationTask==='open-settings'?'.tuipro-secondary-toolbar-icon-wrapper':null;
+      const toolbar=toolbarSelector?leaf.closest(toolbarSelector):null;
+      const drop=toolbar?.querySelector('.tuipro-secondary-toolbar-icon-drop');
+      if(options.navigationTask==='open-drawing-menu'&&toolbar&&(!drop||!exposed(drop)))throw Error('Drawing toolbar dropdown is not exposed');
       const node=drop&&exposed(drop)?drop:leaf,r=node.getBoundingClientRect();
       for(let p=node,i=0;p&&i<3;p=p.parentElement,i++){for(const type of ['mouseover','mouseenter'])p.dispatchEvent(new MouseEvent(type,{bubbles:type==='mouseover',clientX:r.x+r.width/2,clientY:r.y+r.height/2,view:window}));}
       await new Promise(r=>setTimeout(r,250));
@@ -407,7 +490,7 @@ globalThis.__drawingCaptureFrontendView=async function(o){
   const candidates=[...document.querySelectorAll('canvas')].filter(exposed).filter(n=>n.closest('[id^="scene2d-"],[id^="scene-2d-"]')&&n.getBoundingClientRect().width>=200&&n.getBoundingClientRect().height>=150&&n.width>0&&n.height>0);
   if(candidates.length!==1)throw Error('One exposed drawing canvas is required');
   const source=candidates[0],r=source.getBoundingClientRect();
-  if(o.captureTask==='inspect')return{...result,status:'frontend-capture-ready',documentEpoch:performance.timeOrigin,sceneId:source.closest('[id^="scene2d-"],[id^="scene-2d-"]').id,bounds:{x:r.x,y:r.y,width:Math.min(r.width,900),height:Math.min(r.height,720)},viewport:{width:innerWidth,height:innerHeight,devicePixelRatio:globalThis.devicePixelRatio||1},accountEvidence:{companyDisplayName:proof.companyDisplayName,checkedAt:new Date(proof.checkedAt).toISOString(),stale:Date.now()-proof.checkedAt>30000,sameDocument:true,identityVerified:false}};
+  if(o.captureTask==='inspect')return{...result,status:'frontend-capture-ready',documentEpoch:performance.timeOrigin,sceneId:source.closest('[id^="scene2d-"],[id^="scene-2d-"]').id,bounds:{x:r.x,y:r.y,width:r.width,height:r.height},viewport:{width:innerWidth,height:innerHeight,devicePixelRatio:globalThis.devicePixelRatio||1},accountEvidence:{companyDisplayName:proof.companyDisplayName,checkedAt:new Date(proof.checkedAt).toISOString(),stale:Date.now()-proof.checkedAt>30000,sameDocument:true,identityVerified:false}};
   const output=document.createElement('canvas'),ratio=Math.min(1,1280/Math.max(source.width,source.height));
   output.width=Math.round(source.width*ratio);output.height=Math.round(source.height*ratio);
   const context=output.getContext('2d',{willReadFrequently:true});if(!context)throw Error('Canvas export is unavailable');

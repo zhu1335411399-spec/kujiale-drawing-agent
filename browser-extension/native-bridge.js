@@ -8,7 +8,7 @@ import { newLineOnly } from './new-line-only.js';
 import { createLineDraft } from './create-line-draft.js';
 import { loadCustomerConfig } from './load-customer-config.js';
 import { readFrontendIdentity } from './frontend-identity.js';
-import {frontendAccountReader} from './frontend-account-reader.js';
+import {frontendAccountReader,homeScope} from './frontend-account-reader.js';
 import { readDrawingPage } from './read-page.js';
 import { inspectLineStyleControls } from './inspect-controls.js?build=color-structure-2';
 import { readLineStyleOptions } from './read-options.js?build=options-close-fix-2';
@@ -137,14 +137,62 @@ export async function perform(task) {
 
   if(task.operation==='frontend-account'){
     const args=task.args;if(browserProfileScope().browser!==args.expectedBrowser)throw Error('Connected browser family does not match');
-    const value=await frontendAccountReader().read(args.tabId,{force:args.refresh===true});
+    const reader=frontendAccountReader();
+    let wakeTest=false;
+    let tabId=args.tabId;
+    if(args.verifyWorkbenchWake===true){
+      if(!args.expectedAccountEmail)throw Error('Wake verification requires the expected workbench email');
+      const tab=await chrome.tabs.get(args.tabId);
+      if(!homeScope(tab.url)||new URL(tab.url).pathname!=='/pub/saas/workbench/index')throw Error('Wake verification is available only on the company homepage');
+      if(!tab.discarded){
+        const before=await reader.read(args.tabId,{force:true});
+        const current=await chrome.tabs.get(args.tabId);
+        if(current.url!==tab.url||current.active||before.identityScope!=='home'||before.companyDisplayName!==args.expectedCompanyName.trim()||before.accountEmail?.toLowerCase()!==args.expectedAccountEmail.trim().toLowerCase())throw Error('Confirm the inactive company homepage name and email before wake verification');
+        const discarded=await chrome.tabs.discard(args.tabId);
+        if(!discarded?.discarded||!Number.isInteger(discarded.id)||discarded.url!==tab.url||discarded.windowId!==tab.windowId)throw Error('The browser did not discard the selected workbench');
+        tabId=discarded.id;
+      }
+      wakeTest=true;
+    }
+    const value=await reader.read(tabId,{force:args.refresh===true||wakeTest,wake:args.refresh===true||wakeTest});
+    if(value.identityScope==='home'){
+      const name=value.companyDisplayName?.trim().replace(/\s+/g,' ');
+      const homepageDisplayNameMatch=name&&!/(?:\.{2,}|…)$/u.test(name)
+        ? name===args.expectedCompanyName.trim().replace(/\s+/g,' ') : null;
+      const homepageEmailMatch=value.accountEmail&&args.expectedAccountEmail
+        ? value.accountEmail.toLowerCase()===args.expectedAccountEmail.trim().toLowerCase() : null;
+      return{...value,status:'homepage-account-observed',displayNameMatch:null,homepageDisplayNameMatch,homepageEmailMatch,
+        ...(wakeTest?{workbenchWakeVerified:value.workbenchAwakened===true&&homepageDisplayNameMatch===true&&homepageEmailMatch===true}:{})};
+    }
     if(value.companyDisplayName){const match=value.companyDisplayName.trim().replace(/\s+/g,' ')===args.expectedCompanyName.trim().replace(/\s+/g,' ');return{...value,status:match?'display-name-match':'display-name-mismatch',displayNameMatch:match,identityVerified:false};}
     return value;
   }
   if (task.operation === 'frontend-identity') {
     if (collectingOptions) throw new Error('Another operation is running');
     collectingOptions = true;
-    try { return await readFrontendIdentity({ chromeApi: chrome, tabId: task.args.tabId, args: task.args }); }
+    try {
+      const args=task.args;
+      if(args.navigationTask!=='recover-drawing-workspace')return await readFrontendIdentity({chromeApi:chrome,tabId:args.tabId,args});
+      if(browserProfileScope().browser!==args.expectedBrowser)throw Error('Connected browser family does not match');
+      const design=await chrome.tabs.get(args.tabId);
+      if(pageRole(design.url)!=='design'||design.discarded||design.title!==args.expectedTitle)throw Error('Select the verified design tab before recovery');
+      const host=new URL(design.url).hostname.includes('beta')?'beta.kujiale.com':'www.kujiale.com';
+      const workbenches=(await chrome.tabs.query({url:`https://${host}/pub/saas/workbench/index*`}))
+        .filter(tab=>homeScope(tab.url)===host&&new URL(tab.url).pathname==='/pub/saas/workbench/index');
+      if(!workbenches.length||workbenches.length>8)throw Error('Recovery requires a bounded company homepage target in the same browser and environment');
+      const readable=workbenches.length===1?workbenches:workbenches.filter(tab=>!tab.discarded);
+      const accounts=await Promise.all(readable.map(tab=>frontendAccountReader().read(tab.id,{force:true,wake:workbenches.length===1})));
+      const expected=args.expectedCompanyName.trim().replace(/\s+/g,' ');
+      if(!accounts.length||accounts.some(account=>account.identityScope!=='home'||account.companyDisplayName?.trim().replace(/\s+/g,' ')!==expected||/(?:\.{2,}|…)$/u.test(expected)))throw Error('The current workbench account could not be matched');
+      if(accounts.length>1){
+        const email=accounts[0].accountEmail?.trim().toLowerCase();
+        if(!email||accounts.some(account=>account.accountEmail?.trim().toLowerCase()!==email))throw Error('Multiple company homepages disagree or cannot be disambiguated');
+      }
+      const current=await chrome.tabs.get(args.tabId);
+      if(current.url!==design.url||current.title!==design.title||current.discarded)throw Error('Design tab changed before recovery');
+      if(!current.active)await chrome.tabs.update(args.tabId,{active:true});
+      return await readFrontendIdentity({chromeApi:chrome,tabId:args.tabId,args:{...args,recoveryAuthorized:true,recoveryUrl:design.url}});
+    }
     finally { collectingOptions = false; }
   }
   if (task.operation === 'dimension-reference') {
@@ -220,8 +268,14 @@ export async function perform(task) {
     finally { collectingOptions = false; }
   }
   if (task.operation === 'context') {
-    const tabs = (await chrome.tabs.query({ url: sites })).filter(tab => pageRole(tab.url));
+    const roleFor = url => pageRole(url) || (homeScope(url) ? 'home' : null);
+    const tabs = (await chrome.tabs.query({ url: sites })).filter(tab => roleFor(tab.url));
     const pages = await Promise.all(tabs.map(async tab => {
+      const role = roleFor(tab.url);
+      if (role==='home'||tab.discarded) {
+        const {origin,pathname}=new URL(tab.url);
+        return {role,tabId:tab.id,url:origin+pathname,title:tab.title||'',readAt:new Date().toISOString(),...(tab.discarded?{error:'标签页已休眠，尚未核对页面内容'}:{})};
+      }
       try { return await readTab(tab.id, 'context'); }
       catch (error) { return { tabId: tab.id, role: pageRole(tab.url), error: error.message }; }
     }));
@@ -229,7 +283,7 @@ export async function perform(task) {
     return pages.filter(page => {
       const current = live.get(page.tabId);
       const initial = tabs.find(tab => tab.id === page.tabId);
-      return current && current.url === initial.url && pageRole(current.url) === page.role;
+      return current && current.url === initial.url && roleFor(current.url) === page.role;
     });
   }
   if (task.operation === 'config' || task.operation === 'styles') return readTab(task.args.tabId, task.operation, task.args);
