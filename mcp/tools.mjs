@@ -1,6 +1,7 @@
 import {sheetReadTool,sheetFieldProbeTool,validateSheetProbe} from './sheet-config-tools.mjs';
 import {dimensionReferenceTool,viewConfigReadTool,dimensionColorsSchema,validateDimensionReference,validateDimensionColors} from './dimension-reference-tools.mjs';
 import {apiFieldProbeTool,tableFieldProbeTool,validateTableFieldProbe} from './api-field-probe-tool.mjs';
+import { knowledgeTool } from './knowledge.mjs';
 const writeTarget = {
   pageId: { type: 'string', minLength: 1, maxLength: 120 },
   expectedConfigName: { type: 'string', minLength: 1, maxLength: 200 }
@@ -10,6 +11,7 @@ const objectTarget={...writeTarget,expectedStatus:{type:'string',minLength:1,max
 const objectPropertySchema=(snapshot)=>({type:'object',additionalProperties:false,minProperties:1,properties:Object.fromEntries(['selectable','sectionMode','hideSideElevation'].map(k=>[k,{type:'object',additionalProperties:false,properties:{mode:{type:'string',enum:snapshot?['custom','parent','unmarked']:['custom','parent']},value:k==='sectionMode'?{type:'string',enum:[...(snapshot?['请选择']:[]),'剖到显示截面','剖到显示整体','剖到不显示']}:{type:'boolean'}},required:snapshot?['mode','value']:['mode']} ])),...(snapshot?{required:['selectable','sectionMode','hideSideElevation']}:{})});
 
 export const tools = [
+  knowledgeTool,
 sheetReadTool,sheetFieldProbeTool,
 apiFieldProbeTool,
   tableFieldProbeTool,
