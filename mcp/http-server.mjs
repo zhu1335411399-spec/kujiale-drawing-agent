@@ -3,6 +3,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Broker } from './broker.mjs';
 import { createProtocol } from './protocol.mjs';
+import { maxViewFileMessageBytes, viewFileTools } from './view-file-tools.mjs';
+import { version } from './version.mjs';
+
+const standardMessageLimit = 256 * 1024;
 
 export async function startHttpBridge({ port = 8788 } = {}) {
   const broker = new Broker();
@@ -18,14 +22,24 @@ export async function startHttpBridge({ port = 8788 } = {}) {
       res.setHeader('Access-Control-Allow-Methods', 'POST, GET, OPTIONS');
     }
     if (req.method === 'OPTIONS') return reply(204);
-    if (req.method === 'GET' && req.url === '/healthz') return reply(200, { service: 'construction-drawing-http', version: '0.6.0', browsers: broker.clients.size });
+    if (req.method === 'GET' && req.url === '/healthz') return reply(200, { service: 'construction-drawing-http', version, browsers: broker.clients.size });
     if (req.method !== 'POST' || !['/mcp', '/bridge'].includes(req.url)) return reply(405, { error: 'Method not allowed' });
     if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) return reply(415, { error: 'JSON required' });
     try {
-      let body = '';
-      for await (const chunk of req) { body += chunk; if (Buffer.byteLength(body) > 262144) return reply(413, { error: 'Message too large' }); }
-      const input = JSON.parse(body);
+      const limit = req.url === '/mcp' ? maxViewFileMessageBytes : standardMessageLimit;
+      const chunks = [];
+      let bytes = 0;
+      for await (const chunk of req) {
+        bytes += chunk.length;
+        if (bytes > limit) return reply(413, { error: 'Message too large' });
+        chunks.push(chunk);
+      }
+      const input = JSON.parse(Buffer.concat(chunks, bytes).toString('utf8'));
       if (req.url === '/mcp') {
+        if (bytes > standardMessageLimit && (input?.method !== 'tools/call' ||
+            !viewFileTools.some(tool => tool.name === input.params?.name))) {
+          return reply(413, { error: 'Message too large' });
+        }
         const result = await dispatch(input);
         return result === null ? reply(202) : reply(200, result);
       }

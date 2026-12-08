@@ -5,6 +5,7 @@ import { dispatchAnnotationTool } from './annotation-dispatch.mjs';
 import { dispatchObjectTool } from './object-dispatch.mjs';
 import { readKnowledge } from './knowledge.mjs';
 import { runViewFileTool, viewFileTools } from './view-file-tools.mjs';
+import { version } from './version.mjs';
 
 export const versions = ['2025-03-26', '2025-06-18', '2025-11-25'];
 
@@ -21,7 +22,7 @@ export function createProtocol(broker) {
           result = {
             protocolVersion: versions.includes(request.params?.protocolVersion) ? request.params.protocolVersion : versions.at(-1),
             capabilities: { tools: {} },
-            serverInfo: { name: 'construction-drawing-readonly', version: '0.6.0' },
+            serverInfo: { name: 'construction-drawing-readonly', version },
             instructions: workflowInstructions
           };
           break;

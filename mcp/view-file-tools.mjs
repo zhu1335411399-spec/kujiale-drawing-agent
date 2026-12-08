@@ -5,6 +5,8 @@ const visibilityNode = 'Kdc_ViewSetting_ViewVisibleSetting_homeDecoration';
 const annotationNode = 'Kdc_ViewSetting_ViewAnnotationSetting_homeDecoration';
 const productAnnotation = 'AutoProductionInfoTag';
 const fileLimit = 2 * 1024 * 1024;
+// Two JSON strings can each grow to roughly twice their file size when escaped in JSON-RPC.
+export const maxViewFileMessageBytes = 4 * fileLimit + 1024 * 1024;
 
 const json = { type: 'string', minLength: 2, maxLength: fileLimit };
 const viewId = { type: 'string', minLength: 1, maxLength: 120 };

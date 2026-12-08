@@ -1,6 +1,6 @@
 {
   "name": "construction-drawing-bridge",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "酷家乐施工图配置、节点回导文件检查与比对、前端同步与图面验收。",
   "skills": "./skills/",
   "mcpServers": "./.mcp.json"
