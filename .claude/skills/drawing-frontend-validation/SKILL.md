@@ -20,6 +20,7 @@ description: 准备施工图测试方案，或在客户设计端核对企业模�
 
 ## 按需读取
 
+- [平面布置商品显示与配置文件回导](references/product-plan-roundtrip.md)
 - [frontend-identity.md](references/frontend-identity.md)
 - [frontend-sync.md](references/frontend-sync.md)
 - 尺寸样式／视图引用覆盖及正式入口差异：[dimension-reference-workflow.md](../drawing-annotation-workflow/references/dimension-reference-workflow.md)。
