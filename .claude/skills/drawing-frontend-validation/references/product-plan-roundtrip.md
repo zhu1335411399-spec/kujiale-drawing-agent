@@ -13,6 +13,13 @@
 4. 按用户授权独立发布并核对状态。发布后确认设计端企业模板已看到对应发布版本。用 `drawing_sync_frontend_configuration` 检查、更新并回读。一般更新保留「全部重新生成」未勾选。遇到已有图面未重算的情况，在允许重建的独立测试副本进行对照。
 5. 打开「编辑视图 → 平面布置」，先观察商品几何，再运行目标视图的自动标注并观察实际图面。用 `drawing_capture_frontend_view` 取得图面；名称验收以图面文字为准，同时核对它指向的商品。记录文件回读、发布、配置更新、几何和名称各自的状态。
 
+## 目录表标题与图纸编号前缀
+
+- 目录表标题使用 `drawing_table_title_file_roundtrip`。下载 `Kdc_TableConfigSetting`，从 `viewConfigs` 取得表格 ID，并传入表格名称 `tableName`。
+- 图纸编号前缀使用 `drawing_sheet_prefix_file_roundtrip`。下载 `Kdc_PageConfigSetting` 和 `Kdc_NodeConfig`，在目录树核对文件夹路径，从 `folderConfigs` 取得对应的 `browserNodeId`。
+- 先以 `inspect` 读取原值和整份分片摘要，再以 `prepare` 传入原摘要和临时值。上传返回的 `uploadJson`、保存，重新下载同一分片。以 `verify` 和 `prepare` 返回的 `expectedDigest` 核对整份分片。图纸前缀另对比目录节点备份。
+- 以保存后的下载和原始备份调用 `restore`。传入测试摘要及 `expectedBaselineDigest`，工具在确认只有目标字段变动后返回原始文件内容。上传原文件并保存，下载后以原摘要复验，同时核对原文件字节及副本仍处于未发布状态。
+
 ## 已验证范围
 
 - Beta 企业配置已实测下载、修改、上传、保存、重新下载比对、发布和方案更新。上传在网页的配置选择窗口完成。新增 MCP 工具处理导出 JSON 的检查、准备和校验。文件上传、保存、发布仍走网页现有入口；前端同步和截图复用现有 MCP 能力。

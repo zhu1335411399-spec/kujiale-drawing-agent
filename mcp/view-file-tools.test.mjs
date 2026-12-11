@@ -61,3 +61,45 @@ test('annotation inspection reads ordinary product info and rejects visibility e
   const invalid = await call(prepareTool, { configJson, referenceJson: configJson, expectedBaselineDigest: value.digest });
   assert.match(JSON.stringify(invalid), /Only the observed visibility export/);
 });
+
+test('table title and sheet prefix each change one field, verify the entire export, and protect restore', async () => {
+  const dispatch = createProtocol({ page() { throw Error('Unexpected browser access'); } });
+  const fixtures = [
+    {
+      name: 'drawing_table_title_file_roundtrip',
+      config: { jsonId: 'Kdc_TableConfigSetting', jsonData: {
+        definitions: [{ id: 'definition' }],
+        viewConfigs: [{ id: 'table', name: '目录表', definitionID: 'definition', title: '目录', showTitle: true }]
+      } },
+      target: { recordId: 'table', tableName: '目录表' }, replacement: '目录·Beta'
+    },
+    {
+      name: 'drawing_sheet_prefix_file_roundtrip',
+      config: { jsonId: 'Kdc_PageConfigSetting', jsonData: { folderConfigs: [
+        { browserNodeId: 'folder', numberPrefix: 'P' },
+        { browserNodeId: 'water', numberPrefix: 'P' }
+      ] } },
+      target: { recordId: 'folder' }, replacement: 'PX'
+    }
+  ];
+  for (const { name, config, target, replacement } of fixtures) {
+    const baselineJson = JSON.stringify(config, null, 2);
+    const call = async (action, configJson, extra = {}) => {
+      const reply = await dispatch({ jsonrpc: '2.0', id: 1, method: 'tools/call',
+        params: { name, arguments: { ...target, action, configJson, ...extra } } });
+      assert.ifError(reply.error);
+      const message = reply.result.content[0].text;
+      return reply.result.isError ? { error: message } : JSON.parse(message);
+    };
+    const original = await call('inspect', baselineJson);
+    const changed = await call('prepare', baselineJson, { expectedDigest: original.digest, replacement });
+    assert.notEqual(changed.expectedDigest, original.digest);
+    assert.equal((await call('verify', changed.uploadJson, { expectedDigest: changed.expectedDigest })).value, replacement);
+    const restore = { expectedDigest: changed.expectedDigest, baselineJson, expectedBaselineDigest: original.digest };
+    assert.equal((await call('restore', changed.uploadJson, restore)).uploadJson, baselineJson);
+    const concurrent = JSON.stringify({ ...JSON.parse(changed.uploadJson), newField: true });
+    assert.match((await call('restore', concurrent, restore)).error, /expected version/);
+    const refreshed = await call('inspect', concurrent);
+    assert.match((await call('restore', concurrent, { ...restore, expectedDigest: refreshed.digest })).error, /outside the target field/);
+  }
+});
