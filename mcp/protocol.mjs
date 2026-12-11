@@ -4,6 +4,8 @@ import { dispatchLineStyleTool } from './line-style-dispatch.mjs';
 import { dispatchAnnotationTool } from './annotation-dispatch.mjs';
 import { dispatchObjectTool } from './object-dispatch.mjs';
 import { readKnowledge } from './knowledge.mjs';
+import { runViewFileTool, viewFileTools } from './view-file-tools.mjs';
+import { version } from './version.mjs';
 
 export const versions = ['2025-03-26', '2025-06-18', '2025-11-25'];
 
@@ -20,7 +22,7 @@ export function createProtocol(broker) {
           result = {
             protocolVersion: versions.includes(request.params?.protocolVersion) ? request.params.protocolVersion : versions.at(-1),
             capabilities: { tools: {} },
-            serverInfo: { name: 'construction-drawing-readonly', version: '0.6.0' },
+            serverInfo: { name: 'construction-drawing-readonly', version },
             instructions: workflowInstructions
           };
           break;
@@ -36,6 +38,11 @@ export function createProtocol(broker) {
           catch (error) { return fail(-32602, error.message); }
           try {
             const name = request.params.name;
+            if (viewFileTools.some(tool => tool.name === name)) {
+              const value = runViewFileTool(name, args);
+              result = { ...(value.matches === false ? { isError: true } : {}), content: [{ type: 'text', text: JSON.stringify(value) }] };
+              break;
+            }
             if (name === 'drawing_read_knowledge') {
               const value = await readKnowledge(args.topic);
               result = { content: [{ type: 'text', text: JSON.stringify(value) }] };

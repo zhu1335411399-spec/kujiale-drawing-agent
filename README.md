@@ -66,3 +66,7 @@ GitHub 工作流保持手动触发，整理或修改参考资料不会自动发�
 [目录与能力说明](docs/skill-and-tool-map.md)列出六个入口、各自的 references 和 MCP 工具分组。`skills/` 是维护源码，`.agents/skills/`、`.claude/skills/` 是同内容兼容副本，不代表三套独立服务。工具实现统一位于 `mcp/`，页面适配位于 `browser-extension/`。
 
 [工具索引](skills/kujiale-drawing-bridge/references/tools.md)明确区分业务、诊断、实验和未接通占位能力。目录整理不代表新增尚未实现的表格等功能。
+
+## 装修视图配置文件回导
+
+使用 [平面布置商品显示与配置文件回导](skills/drawing-frontend-validation/references/product-plan-roundtrip.md) 核对已验证节点、工具选择和验收步骤。源码包含三个离线节点文件工具，分别用于检查导出、准备可见性回导文件和核对保存后的导出。工具发现以当前已安装插件和 MCP 会话为准。

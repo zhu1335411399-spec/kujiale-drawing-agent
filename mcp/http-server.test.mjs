@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { startHttpBridge } from './http-server.mjs';
+import { version } from './version.mjs';
 test('HTTP MCP initialize, tool list and browser request round trip', async () => {
   const b = await startHttpBridge({ port: 0 });
   const base = 'http://127.0.0.1:' + b.port;
@@ -33,4 +34,23 @@ test('rejects website origin and unexpected host', async () => {
     });
     assert.equal(status, 403);
   } finally { await b.close(); }
+});
+
+test('large UTF-8 file exports reach only the offline view tools', async () => {
+  const bridge = await startHttpBridge({ port: 0 });
+  const url = `http://127.0.0.1:${bridge.port}`;
+  const configJson = JSON.stringify({
+    jsonId: 'Kdc_ViewSetting_ViewAnnotationSetting_homeDecoration',
+    jsonData: { viewAnnotations: [{ viewId: 'view-202', autoAnnotations: [], manualAnnotations: [], notes: '视图'.repeat(90000) }] }
+  });
+  const payload = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'drawing_inspect_view_export', arguments: { configJson, viewId: 'view-202' } } };
+  const post = (route, value) => fetch(url + route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) });
+  try {
+    const response = await post('/mcp', payload);
+    assert.equal(response.status, 200);
+    assert.equal(JSON.parse((await response.json()).result.content[0].text).viewId, 'view-202');
+    assert.equal((await post('/mcp', { ...payload, method: 'ping' })).status, 413);
+    assert.equal((await post('/bridge', payload)).status, 413);
+    assert.equal((await (await fetch(url + '/healthz')).json()).version, version);
+  } finally { await bridge.close(); }
 });

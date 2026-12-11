@@ -75,7 +75,7 @@ export async function startBridge({ address = endpoint, timeoutMs = 35000, idleM
   return { server, broker, address, close };
 }
 
-export async function serveStdio(client) {
+export async function serveStdio(client, { inputLimit = maxBytes } = {}) {
   process.stdin.setEncoding('utf8');
   let buffer = '';
   const pending = new Set();
@@ -94,12 +94,12 @@ export async function serveStdio(client) {
       const line = buffer.slice(0, index);
       buffer = buffer.slice(index + 1);
       if (!line.trim()) continue;
-      if (Buffer.byteLength(line) > maxBytes) throw new Error('MCP message too large');
+      if (Buffer.byteLength(line) > inputLimit) throw new Error('MCP message too large');
       const task = run(line);
       pending.add(task);
       void task.finally(() => pending.delete(task));
     }
-    if (Buffer.byteLength(buffer) > maxBytes) throw new Error('MCP message too large');
+    if (Buffer.byteLength(buffer) > inputLimit) throw new Error('MCP message too large');
   }
   if (buffer.trim()) await run(buffer);
   await Promise.all(pending);
